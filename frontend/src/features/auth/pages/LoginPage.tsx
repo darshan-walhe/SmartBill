@@ -28,7 +28,7 @@ export function LoginPage() {
   function onAuthSuccess(auth: Awaited<ReturnType<typeof authApi.login>>) {
     login(auth);
     show(`Welcome back, ${auth.name.split(" ")[0]}`, "success");
-    navigate("/", { replace: true });
+    navigate(auth.role === "SUPER_ADMIN" ? "/admin" : "/", { replace: true });
   }
 
   const loginMutation = useMutation({

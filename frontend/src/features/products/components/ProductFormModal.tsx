@@ -40,8 +40,18 @@ export function ProductFormModal({ isOpen, onClose, product }: ProductFormModalP
   }, [isOpen, product, reset]);
 
   const mutation = useMutation({
-    mutationFn: (data: ProductSaveRequest) =>
-      isEdit ? productsApi.update(product!.id, data) : productsApi.create(data),
+    mutationFn: (raw: ProductSaveRequest) => {
+      const payload: ProductSaveRequest = {
+        ...raw,
+        sku: raw.sku?.trim() || undefined,
+        hsnCode: raw.hsnCode?.trim() || undefined,
+        barcode: raw.barcode?.trim() || undefined,
+        categoryId: raw.categoryId?.trim() || undefined,
+        imageUrl: raw.imageUrl?.trim() || undefined,
+        description: raw.description?.trim() || undefined,
+      };
+      return isEdit ? productsApi.update(product!.id, payload) : productsApi.create(payload);
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["products"] });
       show(isEdit ? "Product updated" : "Product created", "success");

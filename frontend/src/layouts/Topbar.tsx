@@ -29,12 +29,14 @@ export function Topbar({ onMenuClick }: TopbarProps) {
     queryKey: ["company"],
     queryFn: companyApi.get,
     staleTime: 5 * 60_000,
+    enabled: Boolean(session?.companyId),
   });
 
   const { data: unread } = useQuery({
     queryKey: ["notifications", "unread-count"],
     queryFn: notificationsApi.unreadCount,
     refetchInterval: 60_000, // poll every minute — no websocket/push exists here
+    enabled: Boolean(session?.companyId),
   });
 
   return (

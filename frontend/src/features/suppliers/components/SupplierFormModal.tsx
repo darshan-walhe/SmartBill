@@ -35,8 +35,24 @@ export function SupplierFormModal({ isOpen, onClose, supplier }: SupplierFormMod
   }, [isOpen, supplier, reset]);
 
   const mutation = useMutation({
-    mutationFn: (data: SupplierSaveRequest) =>
-      isEdit ? suppliersApi.update(supplier!.id, data) : suppliersApi.create(data),
+    mutationFn: (raw: SupplierSaveRequest) => {
+      const payload: SupplierSaveRequest = {
+        ...raw,
+        mobile: raw.mobile?.trim() || undefined,
+        email: raw.email?.trim() || undefined,
+        gstin: raw.gstin?.trim().toUpperCase() || undefined,
+        address: raw.address?.trim() || undefined,
+        city: raw.city?.trim() || undefined,
+        state: raw.state?.trim() || undefined,
+        pincode: raw.pincode?.trim() || undefined,
+        country: raw.country?.trim() || undefined,
+        bankName: raw.bankName?.trim() || undefined,
+        accountNumber: raw.accountNumber?.trim() || undefined,
+        ifscCode: raw.ifscCode?.trim().toUpperCase() || undefined,
+        accountHolderName: raw.accountHolderName?.trim() || undefined,
+      };
+      return isEdit ? suppliersApi.update(supplier!.id, payload) : suppliersApi.create(payload);
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["suppliers"] });
       show(isEdit ? "Supplier updated" : "Supplier created", "success");
@@ -104,6 +120,9 @@ export function SupplierFormModal({ isOpen, onClose, supplier }: SupplierFormMod
               placeholder="27XXXXX0000X0Z0"
               {...register("gstin", {
                 pattern: { value: GSTIN_PATTERN, message: "Enter a valid 15-character GSTIN" },
+                onChange: (e) => {
+                  e.target.value = e.target.value.toUpperCase();
+                },
               })}
             />
             {errors.gstin && <span className="text-[10px] text-error">{errors.gstin.message}</span>}

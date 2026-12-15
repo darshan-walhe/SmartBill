@@ -21,6 +21,7 @@ import java.util.List;
 @AllArgsConstructor
 @Document(collection = "invoices")
 @CompoundIndexes({
+        @CompoundIndex(name = "company_invoice_number", def = "{'companyId': 1, 'invoiceNumber': 1}", unique = true),
         @CompoundIndex(name = "company_date",   def = "{'companyId': 1, 'invoiceDate': -1}"),
         @CompoundIndex(name = "company_status", def = "{'companyId': 1, 'paymentStatus': 1}"),
         @CompoundIndex(name = "company_customer",def = "{'companyId': 1, 'customerId': 1}")
@@ -41,7 +42,6 @@ public class Invoice {
     private String billingAddress;
     private String shippingAddress;
 
-    @Indexed(unique = true)
     private String invoiceNumber;   // e.g. INV-2024-0001
 
     private InvoiceType invoiceType;

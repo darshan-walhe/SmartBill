@@ -1,5 +1,6 @@
 package com.BCSTech.SmartBill.gst.dto;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -70,6 +71,7 @@ public class GstDTOs {
         private BigDecimal netSgstPayable;
         private BigDecimal netIgstPayable;
         private BigDecimal netTaxPayable;    // total net after ITC
+        @JsonProperty("isRefundable")
         private boolean isRefundable;        // if input > output
     }
 

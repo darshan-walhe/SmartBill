@@ -29,7 +29,8 @@ public interface PurchaseRepository extends MongoRepository<Purchase, String> {
             "{ 'supplierName':   { $regex: ?1, $options: 'i' } } ] }")
     Page<Purchase> searchByCompanyId(String companyId, String keyword, Pageable pageable);
 
-    // Date range — for GST input tax + reports
+    // Date range — for GST input tax + reports (inclusive of both boundary dates)
+    @Query("{ 'companyId': ?0, 'isReturn': false, 'purchaseDate': { $gte: ?1, $lte: ?2 } }")
     List<Purchase> findByCompanyIdAndPurchaseDateBetweenAndIsReturnFalse(
             String companyId, LocalDate from, LocalDate to);
 

@@ -87,7 +87,8 @@ export function PurchaseDetailPage() {
                 doc.text(`Due: ${formatDate(purchase.dueDate)}`, pageWidth - margin, 100, { align: "right" });
             }
 
-            y += 40;
+            const rightBottom = purchase.dueDate ? 100 : 84;
+            y = Math.max(y, rightBottom) + 16;
             doc.setDrawColor(220);
             doc.line(margin, y, pageWidth - margin, y);
             y += 24;
@@ -216,18 +217,18 @@ export function PurchaseDetailPage() {
                 ty += bold ? 18 : 16;
             }
 
-            totalRow("Subtotal", formatMoney(purchase.subtotal, purchase.currencyCode));
-            totalRow("CGST", formatMoney(purchase.totalCgst, purchase.currencyCode));
-            totalRow("SGST", formatMoney(purchase.totalSgst, purchase.currencyCode));
+            totalRow("Subtotal", formatMoneyPdf(purchase.subtotal, purchase.currencyCode));
+            totalRow("CGST", formatMoneyPdf(purchase.totalCgst, purchase.currencyCode));
+            totalRow("SGST", formatMoneyPdf(purchase.totalSgst, purchase.currencyCode));
             if (purchase.totalIgst > 0) {
-                totalRow("IGST", formatMoney(purchase.totalIgst, purchase.currencyCode));
+                totalRow("IGST", formatMoneyPdf(purchase.totalIgst, purchase.currencyCode));
             }
             ty += 4;
             doc.setDrawColor(220);
             doc.line(totalsX, ty - 10, pageWidth - margin, ty - 10);
-            totalRow("Grand Total", formatMoney(purchase.totalAmount, purchase.currencyCode), true);
-            totalRow("Amount Paid", formatMoney(purchase.totalPaid, purchase.currencyCode));
-            totalRow("Balance Due", formatMoney(purchase.balanceDue, purchase.currencyCode));
+            totalRow("Grand Total", formatMoneyPdf(purchase.totalAmount, purchase.currencyCode), true);
+            totalRow("Amount Paid", formatMoneyPdf(purchase.totalPaid, purchase.currencyCode));
+            totalRow("Balance Due", formatMoneyPdf(purchase.balanceDue, purchase.currencyCode));
 
             doc.save(`${purchase.purchaseNumber}.pdf`);
         } catch (err) {

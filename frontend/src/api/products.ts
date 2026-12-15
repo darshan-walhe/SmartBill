@@ -1,5 +1,5 @@
-import { apiClient } from "./client";
-import type { ApiResponse, Page } from "../types/api";
+import { apiClient, unwrap, unwrapVoid } from "./client";
+import type { Page } from "../types/api";
 
 // ── Categories ────────────────────────────────────────────────────────────
 // Mirrors ProductDTOs.CategoryRequest
@@ -69,19 +69,13 @@ export interface StockStats {
   totalStockValue: number;
 }
 
-async function unwrap<T>(promise: Promise<{ data: ApiResponse<T> }>): Promise<T> {
-  const { data } = await promise;
-  if (data.data === undefined) throw new Error(data.message ?? "Empty response from server");
-  return data.data;
-}
-
 export const categoriesApi = {
   list: () => unwrap<CategoryResponse[]>(apiClient.get("/api/product-categories")),
 
   create: (body: CategoryRequest) =>
     unwrap<CategoryResponse>(apiClient.post("/api/product-categories", body)),
 
-  delete: (id: string) => unwrap<void>(apiClient.delete(`/api/product-categories/${id}`)),
+  delete: (id: string) => unwrapVoid(apiClient.delete(`/api/product-categories/${id}`)),
 };
 
 export const productsApi = {
@@ -103,7 +97,7 @@ export const productsApi = {
   update: (id: string, body: ProductSaveRequest) =>
     unwrap<ProductResponse>(apiClient.put(`/api/products/${id}`, body)),
 
-  delete: (id: string) => unwrap<void>(apiClient.delete(`/api/products/${id}`)),
+  delete: (id: string) => unwrapVoid(apiClient.delete(`/api/products/${id}`)),
 
   lowStock: () => unwrap<ProductSummary[]>(apiClient.get("/api/products/low-stock")),
 

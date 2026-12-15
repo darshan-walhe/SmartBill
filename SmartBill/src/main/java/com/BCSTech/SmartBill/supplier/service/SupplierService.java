@@ -159,6 +159,7 @@ public class SupplierService {
     // ── Internal helper ───────────────────────────────────────────────────────
     public Supplier getSupplierOrThrow(String supplierId, String companyId) {
         return supplierRepository.findByIdAndCompanyId(supplierId, companyId)
+                .filter(Supplier::isActive)
                 .orElseThrow(() -> AppException.notFound("Supplier not found"));
     }
 }

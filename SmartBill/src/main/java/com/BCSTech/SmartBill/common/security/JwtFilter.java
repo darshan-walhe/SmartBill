@@ -37,11 +37,15 @@ public class JwtFilter extends OncePerRequestFilter {
         String token = extractToken(request);
 
         if (StringUtils.hasText(token) && jwtUtil.isTokenValid(token)) {
-            String userId    = jwtUtil.extractUserId(token);
-            String companyId = jwtUtil.extractCompanyId(token);
+            String userId = jwtUtil.extractUserId(token);
 
             try {
                 UserDetails userDetails = userDetailsService.loadUserByUsername(userId);
+                // Read companyId from fresh DB user (not stale JWT claim) so
+                // promotions to SUPER_ADMIN or company transfers take effect immediately.
+                String companyId = (userDetails instanceof UserDetailsServiceImpl.SmartBillUserDetails sb)
+                        ? sb.getCompanyId()
+                        : jwtUtil.extractCompanyId(token);
 
                 // userDetails.isEnabled() reflects user.isActive() (see
                 // UserDetailsServiceImpl) — checked here because this filter

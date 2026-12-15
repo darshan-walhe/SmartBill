@@ -1,5 +1,5 @@
-import { apiClient } from "./client";
-import type { ApiResponse, Page, Role } from "../types/api";
+import { apiClient, unwrap } from "./client";
+import type { Page, Role } from "../types/api";
 import type { SubscriptionPlan } from "./company";
 
 // Mirrors AdminDTOs.CompanyAdminSummary
@@ -25,12 +25,6 @@ export interface PlatformUser {
   companyId: string | null;
   active: boolean;
   createdAt: string;
-}
-
-async function unwrap<T>(promise: Promise<{ data: ApiResponse<T> }>): Promise<T> {
-  const { data } = await promise;
-  if (data.data === undefined) throw new Error(data.message ?? "Empty response from server");
-  return data.data;
 }
 
 export const adminApi = {

@@ -58,7 +58,9 @@ public class RateLimitFilter extends OncePerRequestFilter {
         return switch (path) {
             case "/api/auth/register" -> new Rule("register", 5, Duration.ofHours(1));
             case "/api/auth/otp/send" -> new Rule("otp-send", 5, Duration.ofMinutes(10));
+            case "/api/auth/otp/verify" -> new Rule("otp-verify", 10, Duration.ofMinutes(15));
             case "/api/auth/login" -> new Rule("login", 10, Duration.ofMinutes(15));
+            case "/api/auth/google" -> new Rule("google-login", 10, Duration.ofMinutes(15));
             default -> null;
         };
     }

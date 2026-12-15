@@ -49,6 +49,9 @@ public class CompanyService {
 
     // ── GET /api/company — fetch logged-in user's company ────────────────────
     public CompanyResponse getByCompanyId(String companyId) {
+        if (companyId == null || companyId.isBlank()) {
+            throw AppException.badRequest("No company is associated with this account.");
+        }
         Company company = companyRepository.findById(companyId)
                 .orElseThrow(() -> AppException.notFound("Company not found"));
         return toResponse(company);
@@ -56,29 +59,36 @@ public class CompanyService {
 
     // ── PUT /api/company — update company profile ─────────────────────────────
     public CompanyResponse update(String companyId, UpdateRequest request) {
+        if (companyId == null || companyId.isBlank()) {
+            throw AppException.badRequest("No company is associated with this account.");
+        }
         Company company = companyRepository.findById(companyId)
                 .orElseThrow(() -> AppException.notFound("Company not found"));
 
+        String normalizedGst = (request.getGstNumber() != null && !request.getGstNumber().isBlank())
+                ? request.getGstNumber().trim()
+                : null;
+
         // Check GST uniqueness if changed
-        if (request.getGstNumber() != null
-                && !request.getGstNumber().equals(company.getGstNumber())
-                && companyRepository.existsByGstNumber(request.getGstNumber())) {
+        if (normalizedGst != null
+                && !normalizedGst.equals(company.getGstNumber())
+                && companyRepository.existsByGstNumber(normalizedGst)) {
             throw AppException.conflict("A company with this GST number already exists.");
         }
 
-        // Apply updates
-        company.setName(request.getName());
-        company.setGstNumber(request.getGstNumber());
-        company.setPanNumber(request.getPanNumber());
-        company.setAddress(request.getAddress());
-        company.setCity(request.getCity());
-        company.setState(request.getState());
-        company.setPincode(request.getPincode());
-        company.setCountry(request.getCountry());
-        company.setEmail(request.getEmail());
-        company.setMobile(request.getMobile());
-        company.setLogoUrl(request.getLogoUrl());
-        company.setSignatureUrl(request.getSignatureUrl());
+        // Apply updates (only overwrite optional fields when provided; normalize blank GST to null)
+        if (request.getName() != null) company.setName(request.getName());
+        if (request.getGstNumber() != null) company.setGstNumber(normalizedGst);
+        if (request.getPanNumber() != null) company.setPanNumber(request.getPanNumber().isBlank() ? null : request.getPanNumber());
+        if (request.getAddress() != null) company.setAddress(request.getAddress());
+        if (request.getCity() != null) company.setCity(request.getCity());
+        if (request.getState() != null) company.setState(request.getState());
+        if (request.getPincode() != null) company.setPincode(request.getPincode());
+        if (request.getCountry() != null) company.setCountry(request.getCountry());
+        if (request.getEmail() != null) company.setEmail(request.getEmail());
+        if (request.getMobile() != null) company.setMobile(request.getMobile());
+        if (request.getLogoUrl() != null) company.setLogoUrl(request.getLogoUrl());
+        if (request.getSignatureUrl() != null) company.setSignatureUrl(request.getSignatureUrl());
 
         if (request.getDefaultCurrency() != null) {
             company.setDefaultCurrency(request.getDefaultCurrency());

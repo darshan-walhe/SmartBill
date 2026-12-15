@@ -1,4 +1,4 @@
-import { Routes, Route } from "react-router-dom";
+import { Routes, Route, Navigate } from "react-router-dom";
 import { AppShell } from "./layouts/AppShell";
 import { ProtectedRoute } from "./routes/ProtectedRoute";
 import { LoginPage } from "./features/auth/pages/LoginPage";
@@ -18,13 +18,15 @@ import { PurchaseBuilderPage } from "./features/purchases/pages/PurchaseBuilderP
 import { PurchaseDetailPage } from "./features/purchases/pages/PurchaseDetailPage";
 import { GstReportsPage } from "./features/gst/pages/GstReportsPage";
 import { AccountsPage } from "./features/accounts/pages/AccountsPage";
+import { ExpensesPage } from "./features/expenses/pages/ExpensesPage";
 import { NotificationsPage } from "./features/notifications/pages/NotificationsPage";
 import { AdminShell } from "./features/admin/layout/AdminShell";
+import { AdminDashboardPage } from "./features/admin/pages/AdminDashboardPage";
+import { AdminPlansPage } from "./features/admin/pages/AdminPlansPage";
 import { TenantsPage } from "./features/admin/pages/TenantsPage";
 import { PlatformAuditLogPage } from "./features/admin/pages/PlatformAuditLogPage";
 import { AdminComingSoon } from "./features/admin/pages/AdminComingSoon";
 import { ComingSoon } from "./components/ComingSoon";
-import { Navigate } from "react-router-dom";
 
 export default function App() {
   return (
@@ -53,10 +55,21 @@ export default function App() {
         <Route path="/purchases" element={<PurchasesListPage />} />
         <Route path="/purchases/new" element={<PurchaseBuilderPage />} />
         <Route path="/purchases/:id" element={<PurchaseDetailPage />} />
-        <Route path="/gst" element={<GstReportsPage />} />
-        <Route path="/accounts" element={<AccountsPage />} />
         <Route path="/company" element={<CompanyPage />} />
         <Route path="/notifications" element={<NotificationsPage />} />
+      </Route>
+
+      {/* ADMIN/MANAGER/ACCOUNTANT — accounting, GST & expenses */}
+      <Route
+        element={
+          <ProtectedRoute allowedRoles={["ADMIN", "MANAGER", "ACCOUNTANT"]}>
+            <AppShell />
+          </ProtectedRoute>
+        }
+      >
+        <Route path="/gst" element={<GstReportsPage />} />
+        <Route path="/accounts" element={<AccountsPage />} />
+        <Route path="/expenses" element={<ExpensesPage />} />
       </Route>
 
       {/* ADMIN/MANAGER only — matches backend's hasAnyRole('ADMIN','MANAGER') on GET /api/users */}
@@ -80,9 +93,9 @@ export default function App() {
           </ProtectedRoute>
         }
       >
-        <Route index element={<AdminComingSoon title="Dashboard" note="Platform-wide stats dashboard — no dedicated backend aggregation endpoint yet." />} />
+        <Route index element={<AdminDashboardPage />} />
         <Route path="tenants" element={<TenantsPage />} />
-        <Route path="plans" element={<AdminComingSoon title="Plans" note="Plan management happens inline from Tenants → Companies for now." />} />
+        <Route path="plans" element={<AdminPlansPage />} />
         <Route path="audits" element={<PlatformAuditLogPage />} />
         <Route path="support" element={<AdminComingSoon title="Support" note="No support-ticket backend exists yet." />} />
       </Route>

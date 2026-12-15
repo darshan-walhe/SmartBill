@@ -1,5 +1,5 @@
-import { apiClient } from "./client";
-import type { ApiResponse, Page } from "../types/api";
+import { apiClient, unwrap, unwrapVoid } from "./client";
+import type { Page } from "../types/api";
 
 // Mirrors CustomerDTOs.SaveRequest
 export interface CustomerSaveRequest {
@@ -42,12 +42,6 @@ export interface CustomerStats {
   totalReceivable: number;
 }
 
-async function unwrap<T>(promise: Promise<{ data: ApiResponse<T> }>): Promise<T> {
-  const { data } = await promise;
-  if (data.data === undefined) throw new Error(data.message ?? "Empty response from server");
-  return data.data;
-}
-
 export const customersApi = {
   list: (keyword: string | undefined, page = 0, size = 10) =>
     unwrap<Page<CustomerSummary>>(
@@ -62,7 +56,7 @@ export const customersApi = {
   update: (id: string, body: CustomerSaveRequest) =>
     unwrap<CustomerResponse>(apiClient.put(`/api/customers/${id}`, body)),
 
-  delete: (id: string) => unwrap<void>(apiClient.delete(`/api/customers/${id}`)),
+  delete: (id: string) => unwrapVoid(apiClient.delete(`/api/customers/${id}`)),
 
   outstanding: () => unwrap<CustomerSummary[]>(apiClient.get("/api/customers/outstanding")),
 

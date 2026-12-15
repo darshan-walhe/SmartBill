@@ -32,26 +32,25 @@ public class GstService {
     // ══════════════════════════════════════════════════════════════
     public Gstr1Report getGstr1(String companyId, LocalDate from, LocalDate to) {
 
-        // Fetch all non-cancelled invoices in date range
+        // Fetch all confirmed (non-DRAFT, non-CANCELLED) invoices in date range
         List<Invoice> invoices = invoiceRepository
-                .findByCompanyIdAndInvoiceDateBetweenAndPaymentStatusNot(
-                        companyId, from, to, Invoice.PaymentStatus.CANCELLED);
+                .findConfirmedByCompanyAndDateRange(companyId, from, to);
 
-        // ── Totals ────────────────────────────────────────────────────────────
+        // ── Totals (in INR) ───────────────────────────────────────────────────
         BigDecimal totalTaxable = invoices.stream()
-                .map(Invoice::getTaxableAmount)
+                .map(i -> toInr(i.getTaxableAmount(), i.getExchangeRate()))
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
         BigDecimal totalCgst = invoices.stream()
-                .map(Invoice::getTotalCgst)
+                .map(i -> toInr(i.getTotalCgst(), i.getExchangeRate()))
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
         BigDecimal totalSgst = invoices.stream()
-                .map(Invoice::getTotalSgst)
+                .map(i -> toInr(i.getTotalSgst(), i.getExchangeRate()))
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
         BigDecimal totalIgst = invoices.stream()
-                .map(Invoice::getTotalIgst)
+                .map(i -> toInr(i.getTotalIgst(), i.getExchangeRate()))
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
         BigDecimal totalGst = totalCgst.add(totalSgst).add(totalIgst);
@@ -61,12 +60,12 @@ public class GstService {
                 .filter(i -> i.getCustomerGstin() != null
                         && !i.getCustomerGstin().isBlank()
                         && i.getInvoiceType() != Invoice.InvoiceType.EXPORT_INVOICE)
-                .map(Invoice::getTaxableAmount)
+                .map(i -> toInr(i.getTaxableAmount(), i.getExchangeRate()))
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
         BigDecimal exportAmount = invoices.stream()
                 .filter(i -> i.getInvoiceType() == Invoice.InvoiceType.EXPORT_INVOICE)
-                .map(Invoice::getTaxableAmount)
+                .map(i -> toInr(i.getTaxableAmount(), i.getExchangeRate()))
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
         BigDecimal b2cAmount = totalTaxable.subtract(b2bAmount).subtract(exportAmount);
@@ -114,43 +113,42 @@ public class GstService {
     // ══════════════════════════════════════════════════════════════
     public Gstr3bReport getGstr3b(String companyId, LocalDate from, LocalDate to) {
 
-        // Outward supplies (sales)
+        // Outward supplies (confirmed sales only, converted to INR)
         List<Invoice> invoices = invoiceRepository
-                .findByCompanyIdAndInvoiceDateBetweenAndPaymentStatusNot(
-                        companyId, from, to, Invoice.PaymentStatus.CANCELLED);
+                .findConfirmedByCompanyAndDateRange(companyId, from, to);
 
         BigDecimal outwardTaxable = invoices.stream()
-                .map(Invoice::getTaxableAmount)
+                .map(i -> toInr(i.getTaxableAmount(), i.getExchangeRate()))
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
         BigDecimal outwardCgst = invoices.stream()
-                .map(Invoice::getTotalCgst)
+                .map(i -> toInr(i.getTotalCgst(), i.getExchangeRate()))
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
         BigDecimal outwardSgst = invoices.stream()
-                .map(Invoice::getTotalSgst)
+                .map(i -> toInr(i.getTotalSgst(), i.getExchangeRate()))
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
         BigDecimal outwardIgst = invoices.stream()
-                .map(Invoice::getTotalIgst)
+                .map(i -> toInr(i.getTotalIgst(), i.getExchangeRate()))
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
         BigDecimal outwardTotal = outwardCgst.add(outwardSgst).add(outwardIgst);
 
-        // Input Tax Credit (purchases)
+        // Input Tax Credit (confirmed purchases, converted to INR)
         List<Purchase> purchases = purchaseService
                 .getPurchasesInDateRange(companyId, from, to);
 
         BigDecimal inputCgst = purchases.stream()
-                .map(Purchase::getTotalCgst)
+                .map(p -> toInr(p.getTotalCgst(), p.getExchangeRate()))
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
         BigDecimal inputSgst = purchases.stream()
-                .map(Purchase::getTotalSgst)
+                .map(p -> toInr(p.getTotalSgst(), p.getExchangeRate()))
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
         BigDecimal inputIgst = purchases.stream()
-                .map(Purchase::getTotalIgst)
+                .map(p -> toInr(p.getTotalIgst(), p.getExchangeRate()))
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
         BigDecimal totalInput = inputCgst.add(inputSgst).add(inputIgst);
@@ -190,8 +188,7 @@ public class GstService {
     public List<HsnSummary> getHsnSummary(String companyId,
                                           LocalDate from, LocalDate to) {
         List<Invoice> invoices = invoiceRepository
-                .findByCompanyIdAndInvoiceDateBetweenAndPaymentStatusNot(
-                        companyId, from, to, Invoice.PaymentStatus.CANCELLED);
+                .findConfirmedByCompanyAndDateRange(companyId, from, to);
         return buildHsnSummary(invoices);
     }
 
@@ -201,8 +198,7 @@ public class GstService {
     public List<TaxSlabBreakdown> getTaxSlabBreakdown(String companyId,
                                                       LocalDate from, LocalDate to) {
         List<Invoice> invoices = invoiceRepository
-                .findByCompanyIdAndInvoiceDateBetweenAndPaymentStatusNot(
-                        companyId, from, to, Invoice.PaymentStatus.CANCELLED);
+                .findConfirmedByCompanyAndDateRange(companyId, from, to);
 
         // Group all line items by tax rate
         Map<BigDecimal, List<InvoiceItem>> byTaxRate = invoices.stream()
@@ -274,9 +270,7 @@ public class GstService {
             }
 
             List<Invoice> monthInvoices = invoiceRepository
-                    .findByCompanyIdAndInvoiceDateBetweenAndPaymentStatusNot(
-                            companyId, monthStart, monthEnd,
-                            Invoice.PaymentStatus.CANCELLED);
+                    .findConfirmedByCompanyAndDateRange(companyId, monthStart, monthEnd);
 
             List<Purchase> monthPurchases = purchaseService
                     .getPurchasesInDateRange(companyId, monthStart, monthEnd);
@@ -289,13 +283,13 @@ public class GstService {
                     .map(Purchase::getTotalAmountInr)
                     .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-            // Simplified net tax
+            // Net tax in INR
             BigDecimal outGst = monthInvoices.stream()
-                    .map(Invoice::getTotalTax)
+                    .map(inv -> toInr(inv.getTotalTax(), inv.getExchangeRate()))
                     .reduce(BigDecimal.ZERO, BigDecimal::add);
 
             BigDecimal inGst = monthPurchases.stream()
-                    .map(Purchase::getTotalTax)
+                    .map(p -> toInr(p.getTotalTax(), p.getExchangeRate()))
                     .reduce(BigDecimal.ZERO, BigDecimal::add);
 
             statuses.add(FilingStatus.builder()
@@ -316,6 +310,13 @@ public class GstService {
     // ══════════════════════════════════════════════════════════════
     //  PRIVATE HELPERS
     // ══════════════════════════════════════════════════════════════
+    private BigDecimal toInr(BigDecimal amount, BigDecimal exchangeRate) {
+        if (amount == null) return BigDecimal.ZERO;
+        BigDecimal rate = (exchangeRate != null && exchangeRate.compareTo(BigDecimal.ZERO) > 0)
+                ? exchangeRate : BigDecimal.ONE;
+        return amount.multiply(rate).setScale(2, RoundingMode.HALF_UP);
+    }
+
     private List<HsnSummary> buildHsnSummary(List<Invoice> invoices) {
         // Group all line items by HSN code
         Map<String, List<InvoiceItem>> byHsn = invoices.stream()

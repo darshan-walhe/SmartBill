@@ -1,5 +1,5 @@
-import { apiClient } from "./client";
-import type { ApiResponse, Page } from "../types/api";
+import { apiClient, unwrap } from "./client";
+import type { Page } from "../types/api";
 
 // Mirrors AuditLog.Action exactly
 export type AuditAction =
@@ -26,12 +26,6 @@ export interface AuditLogEntry {
   description: string;
   metadata?: Record<string, string>;
   createdAt: string;
-}
-
-async function unwrap<T>(promise: Promise<{ data: ApiResponse<T> }>): Promise<T> {
-  const { data } = await promise;
-  if (data.data === undefined) throw new Error(data.message ?? "Empty response from server");
-  return data.data;
 }
 
 export const auditLogApi = {
