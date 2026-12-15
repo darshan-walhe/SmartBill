@@ -8,6 +8,7 @@ import com.BCSTech.SmartBill.accounts.model.JournalLine;
 import com.BCSTech.SmartBill.accounts.model.JournalLine.AccountType;
 import com.BCSTech.SmartBill.accounts.repository.JournalEntryRepository;
 import com.BCSTech.SmartBill.common.exception.AppException;
+import com.BCSTech.SmartBill.expense.model.Expense;
 import com.BCSTech.SmartBill.invoice.model.Invoice;
 import com.BCSTech.SmartBill.invoice.model.Payment;
 import com.BCSTech.SmartBill.invoice.repository.InvoiceRepository;
@@ -45,72 +46,103 @@ public class AccountsService {
      */
     public void postInvoiceEntry(String companyId, String userId, Invoice invoice) {
         List<JournalLine> lines = new ArrayList<>();
+        BigDecimal rate = invoice.getExchangeRate();
 
-        // Dr — Accounts Receivable (full invoice amount)
+        BigDecimal totalInr    = invoice.getTotalAmountInr();
+        BigDecimal taxableInr  = toInr(invoice.getTaxableAmount(), rate);
+        BigDecimal cgstInr     = toInr(invoice.getTotalCgst(), rate);
+        BigDecimal sgstInr     = toInr(invoice.getTotalSgst(), rate);
+        BigDecimal igstInr     = toInr(invoice.getTotalIgst(), rate);
+        BigDecimal shippingInr = toInr(invoice.getShippingCharges(), rate);
+
+        // Dr — Accounts Receivable (full invoice amount in INR)
         lines.add(JournalLine.builder()
                 .id(UUID.randomUUID().toString())
                 .accountType(AccountType.ACCOUNTS_RECEIVABLE)
                 .accountName("Accounts Receivable — " + invoice.getCustomerName())
-                .debitAmount(invoice.getTotalAmountInr())
+                .debitAmount(totalInr)
                 .creditAmount(BigDecimal.ZERO)
                 .narration("Invoice " + invoice.getInvoiceNumber())
                 .build());
 
-        // Cr — Sales Revenue (taxable amount)
+        // Cr — Sales Revenue (taxable amount in INR)
         lines.add(JournalLine.builder()
                 .id(UUID.randomUUID().toString())
                 .accountType(AccountType.SALES_REVENUE)
                 .accountName("Sales Revenue")
                 .debitAmount(BigDecimal.ZERO)
-                .creditAmount(invoice.getTaxableAmount())
+                .creditAmount(taxableInr)
                 .narration("Invoice " + invoice.getInvoiceNumber())
                 .build());
 
         // Cr — CGST Payable
-        if (invoice.getTotalCgst().compareTo(BigDecimal.ZERO) > 0) {
+        if (cgstInr.compareTo(BigDecimal.ZERO) > 0) {
             lines.add(JournalLine.builder()
                     .id(UUID.randomUUID().toString())
                     .accountType(AccountType.CGST_PAYABLE)
                     .accountName("Output CGST Payable")
                     .debitAmount(BigDecimal.ZERO)
-                    .creditAmount(invoice.getTotalCgst())
+                    .creditAmount(cgstInr)
                     .narration("CGST on " + invoice.getInvoiceNumber())
                     .build());
         }
 
         // Cr — SGST Payable
-        if (invoice.getTotalSgst().compareTo(BigDecimal.ZERO) > 0) {
+        if (sgstInr.compareTo(BigDecimal.ZERO) > 0) {
             lines.add(JournalLine.builder()
                     .id(UUID.randomUUID().toString())
                     .accountType(AccountType.SGST_PAYABLE)
                     .accountName("Output SGST Payable")
                     .debitAmount(BigDecimal.ZERO)
-                    .creditAmount(invoice.getTotalSgst())
+                    .creditAmount(sgstInr)
                     .narration("SGST on " + invoice.getInvoiceNumber())
                     .build());
         }
 
         // Cr — IGST Payable
-        if (invoice.getTotalIgst().compareTo(BigDecimal.ZERO) > 0) {
+        if (igstInr.compareTo(BigDecimal.ZERO) > 0) {
             lines.add(JournalLine.builder()
                     .id(UUID.randomUUID().toString())
                     .accountType(AccountType.IGST_PAYABLE)
                     .accountName("Output IGST Payable")
                     .debitAmount(BigDecimal.ZERO)
-                    .creditAmount(invoice.getTotalIgst())
+                    .creditAmount(igstInr)
                     .narration("IGST on " + invoice.getInvoiceNumber())
                     .build());
         }
 
-        // Cr — Shipping (if any) goes to Sales Revenue too
-        if (invoice.getShippingCharges().compareTo(BigDecimal.ZERO) > 0) {
+        // Cr — Shipping (if any)
+        if (shippingInr.compareTo(BigDecimal.ZERO) > 0) {
             lines.add(JournalLine.builder()
                     .id(UUID.randomUUID().toString())
                     .accountType(AccountType.INCOME)
                     .accountName("Shipping Income")
                     .debitAmount(BigDecimal.ZERO)
-                    .creditAmount(invoice.getShippingCharges())
+                    .creditAmount(shippingInr)
                     .narration("Shipping on " + invoice.getInvoiceNumber())
+                    .build());
+        }
+
+        // Balance round-off and any FX conversion residual so Dr == Cr
+        BigDecimal totalCredits = taxableInr.add(cgstInr).add(sgstInr).add(igstInr).add(shippingInr);
+        BigDecimal roundOffDiff = totalInr.subtract(totalCredits);
+        if (roundOffDiff.compareTo(BigDecimal.ZERO) > 0) {
+            lines.add(JournalLine.builder()
+                    .id(UUID.randomUUID().toString())
+                    .accountType(AccountType.INCOME)
+                    .accountName("Round Off")
+                    .debitAmount(BigDecimal.ZERO)
+                    .creditAmount(roundOffDiff)
+                    .narration("Round off on " + invoice.getInvoiceNumber())
+                    .build());
+        } else if (roundOffDiff.compareTo(BigDecimal.ZERO) < 0) {
+            lines.add(JournalLine.builder()
+                    .id(UUID.randomUUID().toString())
+                    .accountType(AccountType.EXPENSE)
+                    .accountName("Round Off")
+                    .debitAmount(roundOffDiff.abs())
+                    .creditAmount(BigDecimal.ZERO)
+                    .narration("Round off on " + invoice.getInvoiceNumber())
                     .build());
         }
 
@@ -118,7 +150,7 @@ public class AccountsService {
                 ReferenceType.INVOICE, invoice.getId(),
                 invoice.getInvoiceNumber(),
                 "Sales Invoice — " + invoice.getCustomerName(),
-                invoice.getTotalAmountInr(), lines);
+                totalInr, lines);
     }
 
     /**
@@ -161,57 +193,65 @@ public class AccountsService {
      */
     public void postPurchaseEntry(String companyId, String userId, Purchase purchase) {
         List<JournalLine> lines = new ArrayList<>();
+        BigDecimal rate = purchase.getExchangeRate();
 
-        // Dr — Purchase (taxable amount)
+        BigDecimal totalInr    = purchase.getTotalAmountInr();
+        BigDecimal cgstInr     = toInr(purchase.getTotalCgst(), rate);
+        BigDecimal sgstInr     = toInr(purchase.getTotalSgst(), rate);
+        BigDecimal igstInr     = toInr(purchase.getTotalIgst(), rate);
+        // Absorb any FX rounding residual in Purchase so Dr == Cr
+        BigDecimal purchaseInr = totalInr.subtract(cgstInr).subtract(sgstInr).subtract(igstInr);
+
+        // Dr — Purchase (taxable amount in INR)
         lines.add(JournalLine.builder()
                 .id(UUID.randomUUID().toString())
                 .accountType(AccountType.PURCHASE)
                 .accountName("Purchase — " + purchase.getSupplierName())
-                .debitAmount(purchase.getSubtotal())
+                .debitAmount(purchaseInr)
                 .creditAmount(BigDecimal.ZERO)
                 .narration("Purchase " + purchase.getPurchaseNumber())
                 .build());
 
         // Dr — Input CGST
-        if (purchase.getTotalCgst().compareTo(BigDecimal.ZERO) > 0) {
+        if (cgstInr.compareTo(BigDecimal.ZERO) > 0) {
             lines.add(JournalLine.builder()
                     .id(UUID.randomUUID().toString())
                     .accountType(AccountType.INPUT_CGST)
                     .accountName("Input CGST Receivable")
-                    .debitAmount(purchase.getTotalCgst())
+                    .debitAmount(cgstInr)
                     .creditAmount(BigDecimal.ZERO)
                     .build());
         }
 
         // Dr — Input SGST
-        if (purchase.getTotalSgst().compareTo(BigDecimal.ZERO) > 0) {
+        if (sgstInr.compareTo(BigDecimal.ZERO) > 0) {
             lines.add(JournalLine.builder()
                     .id(UUID.randomUUID().toString())
                     .accountType(AccountType.INPUT_SGST)
                     .accountName("Input SGST Receivable")
-                    .debitAmount(purchase.getTotalSgst())
+                    .debitAmount(sgstInr)
                     .creditAmount(BigDecimal.ZERO)
                     .build());
         }
 
         // Dr — Input IGST
-        if (purchase.getTotalIgst().compareTo(BigDecimal.ZERO) > 0) {
+        if (igstInr.compareTo(BigDecimal.ZERO) > 0) {
             lines.add(JournalLine.builder()
                     .id(UUID.randomUUID().toString())
                     .accountType(AccountType.INPUT_IGST)
                     .accountName("Input IGST Receivable")
-                    .debitAmount(purchase.getTotalIgst())
+                    .debitAmount(igstInr)
                     .creditAmount(BigDecimal.ZERO)
                     .build());
         }
 
-        // Cr — Accounts Payable (full amount)
+        // Cr — Accounts Payable (full amount in INR)
         lines.add(JournalLine.builder()
                 .id(UUID.randomUUID().toString())
                 .accountType(AccountType.ACCOUNTS_PAYABLE)
                 .accountName("Accounts Payable — " + purchase.getSupplierName())
                 .debitAmount(BigDecimal.ZERO)
-                .creditAmount(purchase.getTotalAmountInr())
+                .creditAmount(totalInr)
                 .narration("Purchase " + purchase.getPurchaseNumber())
                 .build());
 
@@ -219,7 +259,7 @@ public class AccountsService {
                 ReferenceType.PURCHASE, purchase.getId(),
                 purchase.getPurchaseNumber(),
                 "Purchase — " + purchase.getSupplierName(),
-                purchase.getTotalAmountInr(), lines);
+                totalInr, lines);
     }
 
     /**
@@ -265,13 +305,20 @@ public class AccountsService {
      */
     public void postPurchaseReturnEntry(String companyId, String userId, Purchase returnPurchase) {
         List<JournalLine> lines = new ArrayList<>();
+        BigDecimal rate = returnPurchase.getExchangeRate();
+
+        BigDecimal totalInr    = returnPurchase.getTotalAmountInr();
+        BigDecimal cgstInr     = toInr(returnPurchase.getTotalCgst(), rate);
+        BigDecimal sgstInr     = toInr(returnPurchase.getTotalSgst(), rate);
+        BigDecimal igstInr     = toInr(returnPurchase.getTotalIgst(), rate);
+        BigDecimal purchaseInr = totalInr.subtract(cgstInr).subtract(sgstInr).subtract(igstInr);
 
         // Dr — Accounts Payable (reduce liability owed to supplier)
         lines.add(JournalLine.builder()
                 .id(UUID.randomUUID().toString())
                 .accountType(AccountType.ACCOUNTS_PAYABLE)
                 .accountName("Accounts Payable — " + returnPurchase.getSupplierName())
-                .debitAmount(returnPurchase.getTotalAmountInr())
+                .debitAmount(totalInr)
                 .creditAmount(BigDecimal.ZERO)
                 .narration("Purchase return " + returnPurchase.getPurchaseNumber())
                 .build());
@@ -282,36 +329,36 @@ public class AccountsService {
                 .accountType(AccountType.PURCHASE)
                 .accountName("Purchase — " + returnPurchase.getSupplierName())
                 .debitAmount(BigDecimal.ZERO)
-                .creditAmount(returnPurchase.getSubtotal())
+                .creditAmount(purchaseInr)
                 .narration("Purchase return " + returnPurchase.getPurchaseNumber())
                 .build());
 
         // Cr — Input GST (reduce recoverable input tax)
-        if (returnPurchase.getTotalCgst().compareTo(BigDecimal.ZERO) > 0) {
+        if (cgstInr.compareTo(BigDecimal.ZERO) > 0) {
             lines.add(JournalLine.builder()
                     .id(UUID.randomUUID().toString())
                     .accountType(AccountType.INPUT_CGST)
                     .accountName("Input CGST Receivable")
                     .debitAmount(BigDecimal.ZERO)
-                    .creditAmount(returnPurchase.getTotalCgst())
+                    .creditAmount(cgstInr)
                     .build());
         }
-        if (returnPurchase.getTotalSgst().compareTo(BigDecimal.ZERO) > 0) {
+        if (sgstInr.compareTo(BigDecimal.ZERO) > 0) {
             lines.add(JournalLine.builder()
                     .id(UUID.randomUUID().toString())
                     .accountType(AccountType.INPUT_SGST)
                     .accountName("Input SGST Receivable")
                     .debitAmount(BigDecimal.ZERO)
-                    .creditAmount(returnPurchase.getTotalSgst())
+                    .creditAmount(sgstInr)
                     .build());
         }
-        if (returnPurchase.getTotalIgst().compareTo(BigDecimal.ZERO) > 0) {
+        if (igstInr.compareTo(BigDecimal.ZERO) > 0) {
             lines.add(JournalLine.builder()
                     .id(UUID.randomUUID().toString())
                     .accountType(AccountType.INPUT_IGST)
                     .accountName("Input IGST Receivable")
                     .debitAmount(BigDecimal.ZERO)
-                    .creditAmount(returnPurchase.getTotalIgst())
+                    .creditAmount(igstInr)
                     .build());
         }
 
@@ -319,7 +366,52 @@ public class AccountsService {
                 ReferenceType.PURCHASE, returnPurchase.getId(),
                 returnPurchase.getPurchaseNumber(),
                 "Purchase return — " + returnPurchase.getSupplierName(),
-                returnPurchase.getTotalAmountInr(), lines);
+                totalInr, lines);
+    }
+
+    /**
+     * Called by ExpenseService when a direct expense (rent, utilities,
+     * office supplies, etc.) is recorded — paid immediately, unlike a
+     * Purchase which typically owes a balance over time.
+     * Posts: Dr EXPENSE / Cr CASH-or-BANK, for the full totalAmount.
+     *
+     * Deliberately kept to 2 lines rather than splitting the tax portion
+     * into INPUT_CGST/INPUT_SGST/INPUT_IGST the way postPurchaseEntry does:
+     * Expense only carries a single combined taxAmount field, not a
+     * CGST/SGST/IGST breakdown, so there's no real basis for guessing that
+     * split (unlike the invoice/purchase 50/50 estimate used for display
+     * purposes elsewhere — that's frontend-only and never touches the
+     * actual ledger). Simplest honest option: treat the whole totalAmount
+     * as the expense.
+     */
+    public void postExpenseEntry(String companyId, String userId, Expense expense) {
+        Payment.PaymentMethod method = parsePaymentMethod(expense.getPaymentMethod());
+        String cashAccount = getCashAccountName(method);
+
+        List<JournalLine> lines = List.of(
+                JournalLine.builder()
+                        .id(UUID.randomUUID().toString())
+                        .accountType(AccountType.EXPENSE)
+                        .accountName(expense.getCategory() + (expense.getPayee() != null ? " — " + expense.getPayee() : ""))
+                        .debitAmount(expense.getTotalAmount())
+                        .creditAmount(BigDecimal.ZERO)
+                        .narration(expense.getExpenseNumber())
+                        .build(),
+                JournalLine.builder()
+                        .id(UUID.randomUUID().toString())
+                        .accountType(toCashAccountType(method))
+                        .accountName(cashAccount)
+                        .debitAmount(BigDecimal.ZERO)
+                        .creditAmount(expense.getTotalAmount())
+                        .narration("Payment for " + expense.getExpenseNumber())
+                        .build()
+        );
+
+        saveEntry(companyId, userId, expense.getExpenseDate(),
+                ReferenceType.EXPENSE, expense.getId(),
+                expense.getExpenseNumber(),
+                expense.getCategory() + " expense" + (expense.getPayee() != null ? " — " + expense.getPayee() : ""),
+                expense.getTotalAmount(), lines);
     }
 
     /**
@@ -358,6 +450,24 @@ public class AccountsService {
     // ══════════════════════════════════════════════════════════════
     public JournalEntryResponse postManual(String companyId, String userId,
                                            JournalRequest request) {
+        if (request.getLines() == null || request.getLines().size() < 2) {
+            throw AppException.badRequest("At least two journal lines are required.");
+        }
+
+        for (LineRequest line : request.getLines()) {
+            BigDecimal dr = line.getDebitAmount() != null ? line.getDebitAmount() : BigDecimal.ZERO;
+            BigDecimal cr = line.getCreditAmount() != null ? line.getCreditAmount() : BigDecimal.ZERO;
+            if (dr.compareTo(BigDecimal.ZERO) < 0 || cr.compareTo(BigDecimal.ZERO) < 0) {
+                throw AppException.badRequest("Debit and credit amounts cannot be negative.");
+            }
+            if (dr.compareTo(BigDecimal.ZERO) > 0 && cr.compareTo(BigDecimal.ZERO) > 0) {
+                throw AppException.badRequest("A journal line cannot have both debit and credit amounts.");
+            }
+            if (dr.compareTo(BigDecimal.ZERO) == 0 && cr.compareTo(BigDecimal.ZERO) == 0) {
+                throw AppException.badRequest("Each journal line must have a positive debit or credit amount.");
+            }
+        }
+
         // Validate double-entry rule: sum(Dr) == sum(Cr)
         BigDecimal totalDr = request.getLines().stream()
                 .map(l -> l.getDebitAmount() != null ? l.getDebitAmount() : BigDecimal.ZERO)
@@ -367,7 +477,7 @@ public class AccountsService {
                 .map(l -> l.getCreditAmount() != null ? l.getCreditAmount() : BigDecimal.ZERO)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-        if (totalDr.compareTo(totalCr) != 0) {
+        if (totalDr.compareTo(BigDecimal.ZERO) <= 0 || totalDr.compareTo(totalCr) != 0) {
             throw AppException.badRequest(
                     "Journal entry is not balanced. Total Debit: ₹" + totalDr +
                             " ≠ Total Credit: ₹" + totalCr);
@@ -398,12 +508,24 @@ public class AccountsService {
     // ══════════════════════════════════════════════════════════════
     public CashBookResponse getCashBook(String companyId,
                                         LocalDate from, LocalDate to) {
+        BigDecimal openingBalance = BigDecimal.ZERO;
+        for (JournalEntry prior : journalEntryRepository.findByCompanyIdAndEntryDateBefore(companyId, from)) {
+            for (JournalLine line : prior.getLines()) {
+                if (line.getAccountType() == AccountType.CASH
+                        || line.getAccountType() == AccountType.BANK) {
+                    openingBalance = openingBalance
+                            .add(line.getDebitAmount())
+                            .subtract(line.getCreditAmount());
+                }
+            }
+        }
+
         List<JournalEntry> entries = journalEntryRepository
                 .findByCompanyIdAndEntryDateBetweenOrderByEntryDateAsc(
                         companyId, from, to);
 
         List<BookEntry> bookEntries = new ArrayList<>();
-        BigDecimal runningBalance = BigDecimal.ZERO;
+        BigDecimal runningBalance = openingBalance;
         BigDecimal totalDebit    = BigDecimal.ZERO;
         BigDecimal totalCredit   = BigDecimal.ZERO;
 
@@ -437,7 +559,7 @@ public class AccountsService {
         return CashBookResponse.builder()
                 .from(from)
                 .to(to)
-                .openingBalance(BigDecimal.ZERO)
+                .openingBalance(openingBalance)
                 .totalDebit(totalDebit)
                 .totalCredit(totalCredit)
                 .closingBalance(runningBalance)
@@ -463,13 +585,13 @@ public class AccountsService {
             for (JournalLine line : entry.getLines()) {
                 switch (line.getAccountType()) {
                     case SALES_REVENUE ->
-                            totalSales = totalSales.add(line.getCreditAmount());
+                            totalSales = totalSales.add(line.getCreditAmount()).subtract(line.getDebitAmount());
                     case INCOME ->
-                            totalOtherIncome = totalOtherIncome.add(line.getCreditAmount());
+                            totalOtherIncome = totalOtherIncome.add(line.getCreditAmount()).subtract(line.getDebitAmount());
                     case PURCHASE ->
-                            totalPurchases = totalPurchases.add(line.getDebitAmount());
+                            totalPurchases = totalPurchases.add(line.getDebitAmount()).subtract(line.getCreditAmount());
                     case EXPENSE ->
-                            totalExpenses = totalExpenses.add(line.getDebitAmount());
+                            totalExpenses = totalExpenses.add(line.getDebitAmount()).subtract(line.getCreditAmount());
                     default -> {}
                 }
             }
@@ -613,6 +735,13 @@ public class AccountsService {
             log.warn("Unrecognized supplier payment method '{}', defaulting to BANK_TRANSFER", raw);
             return Payment.PaymentMethod.BANK_TRANSFER;
         }
+    }
+
+    private BigDecimal toInr(BigDecimal amount, BigDecimal exchangeRate) {
+        if (amount == null) return BigDecimal.ZERO;
+        BigDecimal rate = (exchangeRate != null && exchangeRate.compareTo(BigDecimal.ZERO) > 0)
+                ? exchangeRate : BigDecimal.ONE;
+        return amount.multiply(rate).setScale(2, RoundingMode.HALF_UP);
     }
 
     private JournalEntryResponse toResponse(JournalEntry e) {

@@ -7,6 +7,7 @@ interface NavItem {
   to: string;
   label: string;
   icon: string;
+  roles?: Role[];
 }
 
 interface NavGroup {
@@ -43,13 +44,14 @@ const navGroups: NavGroup[] = [
     items: [
       { to: "/gst", label: "GST Reports", icon: "account_balance" },
       { to: "/accounts", label: "Journal", icon: "menu_book" },
+      { to: "/expenses", label: "Expenses", icon: "receipt" },
     ],
     roles: ["ADMIN", "MANAGER", "ACCOUNTANT"],
   },
   {
     label: "Organization",
     items: [
-      { to: "/team", label: "Team", icon: "group" },
+      { to: "/team", label: "Team", icon: "group", roles: ["ADMIN", "MANAGER"] },
       { to: "/company", label: "Company", icon: "business" },
     ],
   },
@@ -103,9 +105,11 @@ export function SidebarNav({ onNavigate }: SidebarNavProps) {
                 </p>
               </div>
             )}
-            {group.items.map((item) => (
-              <NavRow key={item.to} item={item} />
-            ))}
+            {group.items
+              .filter((item) => !item.roles || (session && item.roles.includes(session.role)))
+              .map((item) => (
+                <NavRow key={item.to} item={item} />
+              ))}
           </div>
         ))}
 

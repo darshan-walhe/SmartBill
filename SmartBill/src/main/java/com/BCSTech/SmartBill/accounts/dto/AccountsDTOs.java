@@ -2,6 +2,7 @@ package com.BCSTech.SmartBill.accounts.dto;
 
 import com.BCSTech.SmartBill.accounts.model.JournalEntry;
 import com.BCSTech.SmartBill.accounts.model.JournalLine;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
@@ -117,6 +118,7 @@ public class AccountsDTOs {
 
         // Result
         private BigDecimal netProfit;   // positive = profit, negative = loss
+        @JsonProperty("isProfit")
         private boolean isProfit;
     }
 
@@ -130,6 +132,7 @@ public class AccountsDTOs {
         private List<TrialBalanceLine> lines;
         private BigDecimal totalDebit;
         private BigDecimal totalCredit;
+        @JsonProperty("isBalanced")
         private boolean isBalanced;   // totalDebit == totalCredit
     }
 

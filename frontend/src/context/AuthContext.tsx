@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import { registerUnauthorizedHandler } from "../api/client";
 import type { AuthResponse } from "../api/auth";
 import { clearSession, getSession, setSession, type StoredSession } from "../lib/authStorage";
@@ -16,6 +17,7 @@ const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSessionState] = useState<StoredSession | null>(() => getSession());
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   function login(auth: AuthResponse) {
     const next: StoredSession = {
@@ -33,6 +35,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   function logout() {
     clearSession();
+    queryClient.clear();
     setSessionState(null);
     navigate("/login", { replace: true });
   }
@@ -41,10 +44,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // anywhere in the app funnels through here, not just explicit logout clicks.
   useEffect(() => {
     registerUnauthorizedHandler(() => {
+      queryClient.clear();
       setSessionState(null);
       navigate("/login", { replace: true });
     });
-  }, [navigate]);
+  }, [navigate, queryClient]);
 
   return (
     <AuthContext.Provider

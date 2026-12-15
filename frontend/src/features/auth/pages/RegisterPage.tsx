@@ -27,7 +27,7 @@ export function RegisterPage() {
   function onAuthSuccess(auth: Awaited<ReturnType<typeof authApi.register>>) {
     login(auth);
     show("Account created — welcome to SmartBill", "success");
-    navigate("/", { replace: true });
+    navigate(auth.role === "SUPER_ADMIN" ? "/admin" : "/", { replace: true });
   }
 
   const mutation = useMutation({

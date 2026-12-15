@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useForm, useFieldArray } from "react-hook-form";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { useDebounce } from "../../../lib/useDebounce";
 import { customersApi, type CustomerSummary } from "../../../api/customers";
@@ -48,6 +48,7 @@ function emptyLine(): LineItemForm {
 
 export function InvoiceBuilderPage() {
   const { session } = useAuth();
+  const queryClient = useQueryClient();
   const { show } = useToast();
   const navigate = useNavigate();
 
@@ -136,6 +137,10 @@ export function InvoiceBuilderPage() {
     mutationFn: (vars: { data: BuilderForm; saveAsDraft: boolean }) =>
       invoicesApi.create(buildRequest(vars.data, vars.saveAsDraft)),
     onSuccess: (invoice) => {
+      queryClient.invalidateQueries({ queryKey: ["invoices"] });
+      queryClient.invalidateQueries({ queryKey: ["products"] });
+      queryClient.invalidateQueries({ queryKey: ["customers"] });
+      queryClient.invalidateQueries({ queryKey: ["accounts"] });
       show(invoice.paymentStatus === "DRAFT" ? "Saved as draft" : "Invoice created and confirmed", "success");
       navigate(`/invoices/${invoice.id}`);
     },
@@ -143,8 +148,9 @@ export function InvoiceBuilderPage() {
   });
 
   function selectProduct(index: number, product: ProductSummary) {
+    const current = watchedItems[index] ?? fields[index];
     update(index, {
-      ...fields[index],
+      ...current,
       productId: product.id,
       productLabel: `${product.name}${product.sku ? ` (SKU: ${product.sku})` : ""}`,
       unitPrice: product.salePrice,

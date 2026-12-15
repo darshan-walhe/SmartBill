@@ -132,6 +132,12 @@ public class AuthService {
     public AuthResponse googleLogin(GoogleLoginRequest request) {
         GoogleIdToken.Payload payload = verifyGoogleToken(request.getIdToken());
 
+        // Without this, anyone controlling a Google account whose email is
+        // *unverified* could sign in as (and link to) the real owner's account.
+        if (!Boolean.TRUE.equals(payload.getEmailVerified())) {
+            throw AppException.unauthorized("Your Google account email is not verified.");
+        }
+
         String googleId = payload.getSubject();
         String email    = payload.getEmail();
         String name     = (String) payload.get("name");
@@ -139,8 +145,14 @@ public class AuthService {
         User user = userRepository.findByGoogleId(googleId)
                 .orElseGet(() -> userRepository.findByEmail(email)
                         .map(existing -> {
+                            // Already linked to a *different* Google identity: refuse.
+                            if (existing.getGoogleId() != null
+                                    && !existing.getGoogleId().equals(googleId)) {
+                                throw AppException.unauthorized("Google authentication failed.");
+                            }
+                            // Link only; keep the original authProvider so a LOCAL
+                            // account's password login is not silently reclassified.
                             existing.setGoogleId(googleId);
-                            existing.setAuthProvider(AuthProvider.GOOGLE);
                             return userRepository.save(existing);
                         })
                         .orElseGet(() -> {

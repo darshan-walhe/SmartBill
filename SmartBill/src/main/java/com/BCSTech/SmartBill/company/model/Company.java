@@ -60,6 +60,14 @@ public class Company {
     @Builder.Default
     private int purchaseSequence = 1;
 
+    // Expense number prefix e.g. "EXP-"
+    @Builder.Default
+    private String expensePrefix = "EXP-";
+
+    // Starting expense number — incremented on each expense creation
+    @Builder.Default
+    private int expenseSequence = 1;
+
     // Financial year start month (4 = April for Indian FY)
     @Builder.Default
     private int financialYearStartMonth = 4;

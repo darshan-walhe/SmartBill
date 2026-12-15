@@ -182,13 +182,13 @@ public class PurchaseService {
 
         purchase = purchaseRepository.save(purchase);
 
-        // Reduce supplier outstanding
-        supplierService.updateOutstanding(
-                purchase.getSupplierId(), companyId, request.getAmount().negate());
-
-        // Post accounting entry: Dr Accounts Payable / Cr Cash/Bank
+        // Reduce supplier outstanding in INR
         BigDecimal amountInr = request.getAmount().multiply(purchase.getExchangeRate())
                 .setScale(2, RoundingMode.HALF_UP);
+        supplierService.updateOutstanding(
+                purchase.getSupplierId(), companyId, amountInr.negate());
+
+        // Post accounting entry: Dr Accounts Payable / Cr Cash/Bank
         accountsService.postPaymentMadeEntry(companyId, userId, purchase, amountInr,
                 request.getPaymentMethod(), request.getPaymentDate());
 
@@ -209,6 +209,41 @@ public class PurchaseService {
         if (original.isReturn()) {
             throw AppException.badRequest("Cannot return a purchase that is already a return.");
         }
+        if (original.getPaymentStatus() == PaymentStatus.DRAFT) {
+            throw AppException.badRequest("Cannot create a return against a DRAFT purchase.");
+        }
+
+        // Validate returned items and remaining returnable quantities against original + prior returns
+        java.util.Map<String, PurchaseItem> originalByProduct = original.getItems().stream()
+                .collect(Collectors.toMap(PurchaseItem::getProductId, i -> i, (a, b) -> a));
+
+        java.util.Map<String, Integer> alreadyReturnedQty = new java.util.HashMap<>();
+        for (Purchase prior : purchaseRepository.findByReturnOfPurchaseIdAndCompanyId(original.getId(), companyId)) {
+            for (PurchaseItem pi : prior.getItems()) {
+                alreadyReturnedQty.merge(pi.getProductId(), pi.getQuantity(), Integer::sum);
+            }
+        }
+
+        List<ItemRequest> validatedItems = new ArrayList<>();
+        for (ItemRequest reqItem : request.getItems()) {
+            PurchaseItem origItem = originalByProduct.get(reqItem.getProductId());
+            if (origItem == null) {
+                throw AppException.badRequest("Product " + reqItem.getProductId() + " was not part of this purchase.");
+            }
+            int returnedSoFar = alreadyReturnedQty.getOrDefault(reqItem.getProductId(), 0);
+            int remaining = origItem.getQuantity() - returnedSoFar;
+            if (reqItem.getQuantity() == null || reqItem.getQuantity() <= 0 || reqItem.getQuantity() > remaining) {
+                throw AppException.badRequest("Return quantity for " + origItem.getProductName()
+                        + " exceeds remaining returnable quantity (" + remaining + ").");
+            }
+            // Enforce original unit price and tax rate — never trust client-supplied return prices
+            ItemRequest safeItem = new ItemRequest();
+            safeItem.setProductId(origItem.getProductId());
+            safeItem.setQuantity(reqItem.getQuantity());
+            safeItem.setUnitPrice(origItem.getUnitPrice());
+            safeItem.setTaxRate(origItem.getTaxRate());
+            validatedItems.add(safeItem);
+        }
 
         Company company = companyRepository.findById(companyId)
                 .orElseThrow(() -> AppException.notFound("Company not found"));
@@ -219,7 +254,7 @@ public class PurchaseService {
         boolean isInterState = !isSameState(company.getState(), supplier.getState());
 
         List<PurchaseItem> returnItems = buildLineItems(
-                request.getItems(), companyId, isInterState);
+                validatedItems, companyId, isInterState);
 
         BigDecimal subtotal = returnItems.stream()
                 .map(i -> i.getUnitPrice().multiply(BigDecimal.valueOf(i.getQuantity())))
@@ -272,6 +307,16 @@ public class PurchaseService {
             inventoryService.recordPurchaseReturn(companyId, userId,
                     item.getProductId(), item.getQuantity(),
                     returnPurchase.getId(), returnNumber);
+        }
+
+        // Reduce original purchase's balanceDue so it cannot be overpaid later
+        if (original.getBalanceDue() != null && original.getBalanceDue().compareTo(BigDecimal.ZERO) > 0) {
+            BigDecimal updatedBalance = original.getBalanceDue().subtract(totalAmount).max(BigDecimal.ZERO);
+            original.setBalanceDue(updatedBalance);
+            if (updatedBalance.compareTo(BigDecimal.ZERO) == 0) {
+                original.setPaymentStatus(PaymentStatus.PAID);
+            }
+            purchaseRepository.save(original);
         }
 
         // Reduce supplier outstanding by return amount
@@ -354,12 +399,15 @@ public class PurchaseService {
                 .build();
     }
 
-    // ── For GST input tax report ──────────────────────────────────────────────
+    // ── For GST input tax report (excludes DRAFTs) ────────────────────────────
     public List<Purchase> getPurchasesInDateRange(String companyId,
                                                   LocalDate from, LocalDate to) {
         return purchaseRepository
                 .findByCompanyIdAndPurchaseDateBetweenAndIsReturnFalse(
-                        companyId, from, to);
+                        companyId, from, to)
+                .stream()
+                .filter(p -> p.getPaymentStatus() != PaymentStatus.DRAFT)
+                .collect(Collectors.toList());
     }
 
     // ══════════════════════════════════════════════════════════════

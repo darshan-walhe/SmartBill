@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useForm, useFieldArray } from "react-hook-form";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { useDebounce } from "../../../lib/useDebounce";
 import { suppliersApi, type SupplierSummary } from "../../../api/suppliers";
@@ -43,6 +43,7 @@ function emptyLine(): LineItemForm {
 
 export function PurchaseBuilderPage() {
     const { session } = useAuth();
+    const queryClient = useQueryClient();
     const { show } = useToast();
     const navigate = useNavigate();
 
@@ -95,7 +96,12 @@ export function PurchaseBuilderPage() {
             exchangeRate: data.currencyCode !== "INR" ? data.exchangeRate : undefined,
             items: data.items
                 .filter((i) => i.productId)
-                .map((i) => ({ productId: i.productId, quantity: i.quantity, unitPrice: i.unitPrice, taxRate: i.taxRate || undefined })),
+                .map((i) => ({
+                    productId: i.productId,
+                    quantity: i.quantity,
+                    unitPrice: i.unitPrice,
+                    taxRate: i.taxRate ?? undefined,
+                })),
             notes: data.notes || undefined,
             saveAsDraft,
         };
@@ -105,6 +111,10 @@ export function PurchaseBuilderPage() {
         mutationFn: (vars: { data: BuilderForm; saveAsDraft: boolean }) =>
             purchasesApi.create(buildRequest(vars.data, vars.saveAsDraft)),
         onSuccess: (purchase) => {
+            queryClient.invalidateQueries({ queryKey: ["purchases"] });
+            queryClient.invalidateQueries({ queryKey: ["products"] });
+            queryClient.invalidateQueries({ queryKey: ["suppliers"] });
+            queryClient.invalidateQueries({ queryKey: ["accounts"] });
             show(purchase.paymentStatus === "DRAFT" ? "Saved as draft" : "Purchase created and confirmed", "success");
             navigate(`/purchases/${purchase.id}`);
         },
@@ -112,8 +122,9 @@ export function PurchaseBuilderPage() {
     });
 
     function selectProduct(index: number, product: ProductSummary) {
+        const current = watchedItems[index] ?? fields[index];
         update(index, {
-            ...fields[index],
+            ...current,
             productId: product.id,
             productLabel: `${product.name}${product.sku ? ` (SKU: ${product.sku})` : ""}`,
             unitPrice: product.salePrice, // purchase price isn't in ProductSummary — sale price is a starting point, buyer edits it

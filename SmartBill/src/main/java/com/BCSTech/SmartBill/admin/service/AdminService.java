@@ -129,12 +129,23 @@ public class AdminService {
         User user = userRepository.findById(targetUserId)
                 .orElseThrow(() -> AppException.notFound("User not found"));
 
+        if (!user.isActive()) {
+            throw AppException.badRequest("Cannot promote an inactive user to SUPER_ADMIN.");
+        }
+
         if (user.getRole() == Role.SUPER_ADMIN) {
             throw AppException.badRequest("User is already a SUPER_ADMIN.");
         }
 
         Role previousRole = user.getRole();
+        String previousCompanyId = user.getCompanyId();
+        if (previousRole == Role.ADMIN && previousCompanyId != null
+                && userRepository.countByCompanyIdAndRoleAndIsActiveTrue(previousCompanyId, Role.ADMIN) <= 1) {
+            throw AppException.badRequest("Cannot promote the last active ADMIN of a company to SUPER_ADMIN.");
+        }
+
         user.setRole(Role.SUPER_ADMIN);
+        user.setCompanyId(null);
         user = userRepository.save(user);
 
         auditService.record(null, requestingSuperAdminId, Action.ROLE_CHANGE, "USER", targetUserId,

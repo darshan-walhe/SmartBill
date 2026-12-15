@@ -64,7 +64,7 @@ export function InventoryLedgerPage() {
     enabled: runReport && !!fromDate && !!toDate,
   });
 
-  const lastEntry = ledger?.content?.[0];
+  const lastEntry = ledgerPage === 0 ? ledger?.content?.[0] : undefined;
 
   const ledgerColumns: Column<StockLedgerResponse>[] = useMemo(
     () => [

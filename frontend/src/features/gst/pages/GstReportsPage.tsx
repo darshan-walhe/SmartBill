@@ -22,7 +22,10 @@ const allTabs: { key: TabKey; label: string; icon: string; roles: string[] }[] =
 ];
 
 function toISO(d: Date): string {
-  return d.toISOString().slice(0, 10);
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  return `${yyyy}-${mm}-${dd}`;
 }
 
 function startOfMonth(d: Date): Date {
@@ -42,6 +45,10 @@ export function GstReportsPage() {
   const { session } = useAuth();
   const tabs = allTabs.filter((t) => session && t.roles.includes(session.role));
   const [tab, setTab] = useState<TabKey>(tabs[0]?.key ?? "taxslab");
+  const [preset, setPreset] = useState<Preset>("month");
+  const today = new Date();
+  const [from, setFrom] = useState(toISO(startOfMonth(today)));
+  const [to, setTo] = useState(toISO(today));
 
   if (tabs.length === 0) {
     return (
@@ -55,10 +62,6 @@ export function GstReportsPage() {
       </div>
     );
   }
-  const [preset, setPreset] = useState<Preset>("month");
-  const today = new Date();
-  const [from, setFrom] = useState(toISO(startOfMonth(today)));
-  const [to, setTo] = useState(toISO(today));
 
   function applyPreset(p: Preset) {
     setPreset(p);

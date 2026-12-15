@@ -33,6 +33,7 @@ public class PaymentRepository {
     public List<Payment> findAllByCompanyId(String companyId) {
         Query query = new Query(
                 Criteria.where("companyId").is(companyId)
+                        .and("paymentStatus").ne(Invoice.PaymentStatus.CANCELLED)
                         .and("payments").exists(true)
         );
         return mongoTemplate.find(query, Invoice.class)
@@ -46,6 +47,7 @@ public class PaymentRepository {
                                                   Payment.PaymentMethod method) {
         Query query = new Query(
                 Criteria.where("companyId").is(companyId)
+                        .and("paymentStatus").ne(Invoice.PaymentStatus.CANCELLED)
                         .and("payments.paymentMethod").is(method.name())
         );
         return mongoTemplate.find(query, Invoice.class)
@@ -60,6 +62,7 @@ public class PaymentRepository {
                                           LocalDate from, LocalDate to) {
         Query query = new Query(
                 Criteria.where("companyId").is(companyId)
+                        .and("paymentStatus").ne(Invoice.PaymentStatus.CANCELLED)
                         .and("payments").exists(true)
         );
         return mongoTemplate.find(query, Invoice.class)
@@ -77,6 +80,7 @@ public class PaymentRepository {
         Query query = new Query(
                 Criteria.where("companyId").is(companyId)
                         .and("customerId").is(customerId)
+                        .and("paymentStatus").ne(Invoice.PaymentStatus.CANCELLED)
                         .and("payments").exists(true)
         );
         return mongoTemplate.find(query, Invoice.class)

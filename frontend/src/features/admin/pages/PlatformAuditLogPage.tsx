@@ -55,7 +55,7 @@ export function PlatformAuditLogPage() {
       header: "Target Entity",
       cell: (l) => (
         <code className="text-xs bg-surface-container px-2 py-1 rounded text-primary">
-          {l.entityType}_{l.entityId.slice(-6)}
+          {l.entityType}_{l.entityId ? l.entityId.slice(-6) : "—"}
         </code>
       ),
     },

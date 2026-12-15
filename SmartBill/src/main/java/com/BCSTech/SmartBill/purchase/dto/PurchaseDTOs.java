@@ -2,6 +2,7 @@ package com.BCSTech.SmartBill.purchase.dto;
 
 import com.BCSTech.SmartBill.purchase.model.Purchase;
 import com.BCSTech.SmartBill.purchase.model.PurchaseItem;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import lombok.AllArgsConstructor;
@@ -123,6 +124,7 @@ public class PurchaseDTOs {
         private BigDecimal totalPaid;
         private BigDecimal balanceDue;
         private Purchase.PaymentStatus paymentStatus;
+        @JsonProperty("isReturn")
         private boolean isReturn;
         private String returnOfPurchaseId;
         private String returnReason;
@@ -144,6 +146,7 @@ public class PurchaseDTOs {
         private BigDecimal totalAmount;
         private BigDecimal balanceDue;
         private Purchase.PaymentStatus paymentStatus;
+        @JsonProperty("isReturn")
         private boolean isReturn;
     }
 

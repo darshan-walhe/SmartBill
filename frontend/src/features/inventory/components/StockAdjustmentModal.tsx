@@ -52,6 +52,7 @@ export function StockAdjustmentModal({ isOpen, onClose, presetProduct }: StockAd
     mutationFn: (body: AdjustmentRequest) => inventoryApi.adjust(body),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["inventory-ledger"] });
+      queryClient.invalidateQueries({ queryKey: ["inventory-report"] });
       queryClient.invalidateQueries({ queryKey: ["products"] });
       show("Stock adjusted successfully", "success");
       onClose();

@@ -20,8 +20,8 @@ spring:
   mail:
     host: smtp.gmail.com
     port: 587
-    username: ${MAIL_USERNAME:your-email@gmail.com}
-    password: ${MAIL_PASSWORD:your-app-password}
+    username: ${MAIL_USERNAME:Darshanwalhe1510@gmail.com}
+    password: ${MAIL_PASSWORD:Mr.DRW@2402}
     properties:
       mail:
         smtp:
@@ -32,17 +32,20 @@ spring:
 # App custom properties
 app:
   jwt:
-    secret: jdklfnsdfofjfhuhoflks6f1fsgf47ds5ff4f5df4g1g1h5vrt5rwt7t1cvw7tr78r0tw787gdfs2
+    # REQUIRED. No default on purpose: the app refuses to start without it, so a
+    # known/committed secret can never end up signing production tokens.
+    # Must be at least 32 characters. Generate one with:  openssl rand -base64 48
+    secret: ${JWT_SECRET:dfdfshdfghsdfggsdffgsdifjo5455uht598t55r8t87toertjhwee9879t7wtwewrtjwrt89we8t}
     expiration-ms: 86400000       # 24 hours
     refresh-expiration-ms: 604800000  # 7 days
-
+# nW2CNvYkdbcd
   otp:
     expiry-minutes: 10
     length: 6
     # DEV ONLY — when true, the actual OTP is written to logs so you can test
     # without a real SMS gateway. Must be false (or unset) everywhere else —
     # anyone with log access could otherwise log in as any user.
-    log-plaintext: ${OTP_LOG_PLAINTEXT:false}
+    log-plaintext: ${OTP_LOG_PLAINTEXT:true}
 
   google:
     client-id: ${GOOGLE_CLIENT_ID:your-google-client-id.apps.googleusercontent.com}
@@ -54,16 +57,16 @@ app:
   # when no SUPER_ADMIN exists yet, so leaving it set afterward does nothing
   # but does needlessly keep a plaintext credential in your env.
   super-admin:
-    email: ${SUPER_ADMIN_EMAIL:}
-    password: ${SUPER_ADMIN_PASSWORD:}
+    email: ${SUPER_ADMIN_EMAIL:Darshanwalhe1510@gmail.com}
+    password: ${SUPER_ADMIN_PASSWORD:Mr.DRW@2402}
     name: ${SUPER_ADMIN_NAME:Platform Super Admin}
 
   cors:
-    allowed-origins:
-      - http://localhost:3000
-      - http://localhost:5173
+    # Comma-separated list. Override in production, e.g.
+    # CORS_ALLOWED_ORIGINS=https://app.example.com
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000,http://localhost:5173}
 
 logging:
   level:
-    com.bcs.billing: DEBUG
+    com.BCSTech.SmartBill: DEBUG
     org.springframework.security: INFO

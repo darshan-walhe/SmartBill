@@ -81,8 +81,20 @@ public class ProductService {
             throw AppException.conflict("A product with SKU '" + sku + "' already exists.");
         }
 
-        if (request.getBarcode() != null
-                && productRepository.existsByBarcodeAndCompanyId(request.getBarcode(), companyId)) {
+        String barcode = (request.getBarcode() != null && !request.getBarcode().isBlank())
+                ? request.getBarcode().trim()
+                : null;
+        String categoryId = (request.getCategoryId() != null && !request.getCategoryId().isBlank())
+                ? request.getCategoryId().trim()
+                : null;
+
+        if (categoryId != null) {
+            categoryRepository.findByIdAndCompanyId(categoryId, companyId)
+                    .orElseThrow(() -> AppException.notFound("Product category not found"));
+        }
+
+        if (barcode != null
+                && productRepository.existsByBarcodeAndCompanyId(barcode, companyId)) {
             throw AppException.conflict("A product with this barcode already exists.");
         }
 
@@ -90,11 +102,11 @@ public class ProductService {
 
         Product product = Product.builder()
                 .companyId(companyId)
-                .categoryId(request.getCategoryId())
+                .categoryId(categoryId)
                 .name(request.getName())
                 .sku(sku)
                 .hsnCode(request.getHsnCode())
-                .barcode(request.getBarcode())
+                .barcode(barcode)
                 .unit(request.getUnit() != null ? request.getUnit() : "pcs")
                 .purchasePrice(request.getPurchasePrice())
                 .salePrice(request.getSalePrice())
@@ -127,18 +139,30 @@ public class ProductService {
             throw AppException.conflict("A product with SKU '" + request.getSku() + "' already exists.");
         }
 
+        String barcode = (request.getBarcode() != null && !request.getBarcode().isBlank())
+                ? request.getBarcode().trim()
+                : null;
+        String categoryId = (request.getCategoryId() != null && !request.getCategoryId().isBlank())
+                ? request.getCategoryId().trim()
+                : null;
+
+        if (categoryId != null) {
+            categoryRepository.findByIdAndCompanyId(categoryId, companyId)
+                    .orElseThrow(() -> AppException.notFound("Product category not found"));
+        }
+
         // Barcode conflict check
-        if (request.getBarcode() != null
-                && !request.getBarcode().equals(product.getBarcode())
-                && productRepository.existsByBarcodeAndCompanyId(request.getBarcode(), companyId)) {
+        if (barcode != null
+                && !barcode.equals(product.getBarcode())
+                && productRepository.existsByBarcodeAndCompanyId(barcode, companyId)) {
             throw AppException.conflict("A product with this barcode already exists.");
         }
 
         product.setName(request.getName());
-        product.setCategoryId(request.getCategoryId());
+        product.setCategoryId(categoryId);
         if (request.getSku() != null) product.setSku(request.getSku().toUpperCase());
         product.setHsnCode(request.getHsnCode());
-        product.setBarcode(request.getBarcode());
+        product.setBarcode(barcode);
         if (request.getUnit() != null) product.setUnit(request.getUnit());
         product.setPurchasePrice(request.getPurchasePrice());
         product.setSalePrice(request.getSalePrice());
@@ -161,6 +185,7 @@ public class ProductService {
 
     public ProductResponse getByBarcode(String barcode, String companyId) {
         Product product = productRepository.findByBarcodeAndCompanyId(barcode, companyId)
+                .filter(Product::isActive)
                 .orElseThrow(() -> AppException.notFound("Product not found for barcode: " + barcode));
         String categoryName = getCategoryName(product.getCategoryId(), companyId);
         return ProductDTOs.toResponse(product, categoryName);
@@ -232,7 +257,9 @@ public class ProductService {
     // invoices for the last unit of stock could both read currentStock=1,
     // both pass the check, and both succeed (overselling).
     public void adjustStock(String productId, String companyId, int delta) {
-        Query query = new Query(Criteria.where("id").is(productId).and("companyId").is(companyId));
+        Query query = new Query(Criteria.where("id").is(productId)
+                .and("companyId").is(companyId)
+                .and("active").is(true));
         if (delta < 0) {
             // Only allow the decrement to go through if enough stock is present —
             // enforced as part of the same atomic operation, not a separate read.
@@ -252,8 +279,8 @@ public class ProductService {
                             "'. Available: " + existing.getCurrentStock() + ", Required: " + Math.abs(delta));
         }
 
-        // Low stock warning — log + persist a notification so it shows up in the UI
-        if (updated.getCurrentStock() <= updated.getLowStockThreshold()) {
+        // Low stock warning — only notify when stock decreases to/below threshold
+        if (delta < 0 && updated.getCurrentStock() <= updated.getLowStockThreshold()) {
             log.warn("LOW STOCK: {} (SKU: {}) — {} units remaining (threshold: {})",
                     updated.getName(), updated.getSku(), updated.getCurrentStock(), updated.getLowStockThreshold());
 
@@ -273,6 +300,7 @@ public class ProductService {
     // ── Helpers ───────────────────────────────────────────────────────────────
     public Product getProductOrThrow(String productId, String companyId) {
         return productRepository.findByIdAndCompanyId(productId, companyId)
+                .filter(Product::isActive)
                 .orElseThrow(() -> AppException.notFound("Product not found"));
     }
 
@@ -284,10 +312,12 @@ public class ProductService {
     }
 
     private String generateSku(String productName) {
-        // Take first 4 chars of name + 4 random hex chars
-        String prefix = productName.toUpperCase()
-                .replaceAll("[^A-Z0-9]", "")
-                .substring(0, Math.min(4, productName.length()));
+        // Take first 4 alphanumeric chars of name + 4 random hex chars
+        String cleaned = productName.toUpperCase().replaceAll("[^A-Z0-9]", "");
+        String prefix = cleaned.substring(0, Math.min(4, cleaned.length()));
+        if (prefix.isEmpty()) {
+            prefix = "PRD";
+        }
         String suffix = UUID.randomUUID().toString().substring(0, 4).toUpperCase();
         return prefix + "-" + suffix;
     }

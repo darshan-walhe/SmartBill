@@ -6,6 +6,7 @@ import { Table, type Column } from "../../../components/ui/Table";
 import { ConfirmDialog } from "../../../components/ui/ConfirmDialog";
 import { useToast } from "../../../components/ui/Toast";
 import { SubscriptionPlanModal } from "../components/SubscriptionPlanModal";
+import { CompanyDetailModal } from "../components/CompanyDetailModal";
 
 const planPillClass: Record<string, string> = {
   ENTERPRISE: "bg-primary/10 text-primary border-primary/20",
@@ -27,6 +28,7 @@ export function CompaniesListPage() {
   const [planFilter, setPlanFilter] = useState<"ALL" | "FREE" | "BASIC" | "PRO" | "ENTERPRISE">("ALL");
   const [planTarget, setPlanTarget] = useState<CompanyAdminSummary | null>(null);
   const [statusTarget, setStatusTarget] = useState<CompanyAdminSummary | null>(null);
+  const [detailCompanyId, setDetailCompanyId] = useState<string | null>(null);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
 
   const { data, isLoading } = useQuery({
@@ -128,6 +130,13 @@ export function CompaniesListPage() {
               <div className="fixed inset-0 z-10" onClick={() => setOpenMenuId(null)} />
               <div className="absolute right-0 z-20 mt-1 w-48 rounded-lg border border-outline-variant bg-surface py-1 shadow-lg text-left">
                 <button
+                  onClick={() => { setDetailCompanyId(c.id); setOpenMenuId(null); }}
+                  className="flex w-full items-center gap-2 px-3 py-2 text-body-md hover:bg-surface-container-low"
+                >
+                  <Icon name="visibility" size={18} />
+                  View details
+                </button>
+                <button
                   onClick={() => { setPlanTarget(c); setOpenMenuId(null); }}
                   className="flex w-full items-center gap-2 px-3 py-2 text-body-md hover:bg-surface-container-low"
                 >
@@ -199,6 +208,12 @@ export function CompaniesListPage() {
         entityLabel="companies"
       />
 
+      <CompanyDetailModal
+        companyId={detailCompanyId}
+        onClose={() => setDetailCompanyId(null)}
+        onChangePlan={(c) => setPlanTarget(c)}
+        onToggleStatus={(c) => setStatusTarget(c)}
+      />
       <SubscriptionPlanModal company={planTarget} onClose={() => setPlanTarget(null)} />
       <ConfirmDialog
         isOpen={!!statusTarget}

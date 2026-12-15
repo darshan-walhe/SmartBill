@@ -141,7 +141,7 @@ export function InvoicesListPage() {
                     <Icon name="payments" size={18} /> Record Payment
                   </button>
                 )}
-                {i.paymentStatus !== "CANCELLED" && canCancel && (
+                {i.paymentStatus !== "CANCELLED" && i.paymentStatus !== "PAID" && canCancel && (
                   <button
                     onClick={() => { setCancelTarget(i); setOpenMenuId(null); }}
                     className="flex w-full items-center gap-2 px-3 py-2 text-body-md text-error hover:bg-surface-container-low"

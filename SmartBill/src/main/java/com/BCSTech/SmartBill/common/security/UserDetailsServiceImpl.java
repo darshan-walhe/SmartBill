@@ -2,13 +2,16 @@ package com.BCSTech.SmartBill.common.security;
 
 import com.BCSTech.SmartBill.user.model.User;
 import com.BCSTech.SmartBill.user.repository.UserRepository;
+import lombok.Getter;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 
+import java.util.Collection;
 import java.util.List;
 
 @Service
@@ -23,14 +26,27 @@ public class UserDetailsServiceImpl implements UserDetailsService {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new UsernameNotFoundException("User not found: " + userId));
 
-        return org.springframework.security.core.userdetails.User.builder()
-                .username(user.getId())
-                .password(user.getPasswordHash() != null ? user.getPasswordHash() : "")
-                .authorities(List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole().name())))
-                .accountExpired(false)
-                .accountLocked(!user.isActive())
-                .credentialsExpired(false)
-                .disabled(!user.isActive())
-                .build();
+        return new SmartBillUserDetails(
+                user.getId(),
+                user.getCompanyId(),
+                user.getPasswordHash() != null ? user.getPasswordHash() : "",
+                user.isActive(),
+                List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole().name()))
+        );
+    }
+
+    @Getter
+    public static class SmartBillUserDetails extends org.springframework.security.core.userdetails.User {
+        private final String companyId;
+
+        public SmartBillUserDetails(
+                String username,
+                String companyId,
+                String password,
+                boolean active,
+                Collection<? extends GrantedAuthority> authorities) {
+            super(username, password, active, true, true, active, authorities);
+            this.companyId = companyId;
+        }
     }
 }

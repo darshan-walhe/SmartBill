@@ -185,12 +185,17 @@ public class InvoiceService {
             throw AppException.badRequest("Only DRAFT invoices can be confirmed.");
         }
 
+        customerService.validateCreditLimit(
+                invoice.getCustomerId(), companyId, invoice.getTotalAmountInr());
+
+        // Deduct stock before flipping status to UNPAID so insufficient stock
+        // leaves the invoice in DRAFT instead of a half-confirmed state.
+        deductStock(invoice.getItems(), companyId, userId,
+                invoice.getId(), invoice.getInvoiceNumber());
+
         invoice.setPaymentStatus(PaymentStatus.UNPAID);
         invoice = invoiceRepository.save(invoice);
 
-        // Now deduct stock, update balance, and post the accounting entry
-        deductStock(invoice.getItems(), companyId, userId,
-                invoice.getId(), invoice.getInvoiceNumber());
         customerService.updateBalance(
                 invoice.getCustomerId(), companyId, invoice.getTotalAmountInr());
         accountsService.postInvoiceEntry(companyId, userId, invoice);
@@ -258,9 +263,9 @@ public class InvoiceService {
 
         invoice = invoiceRepository.save(invoice);
 
-        // Reduce customer outstanding balance
+        // Reduce customer outstanding balance in INR
         customerService.updateBalance(
-                invoice.getCustomerId(), companyId, request.getAmount().negate());
+                invoice.getCustomerId(), companyId, payment.getAmountInr().negate());
 
         // Post accounting entry: Dr Cash/Bank / Cr Accounts Receivable
         accountsService.postPaymentReceivedEntry(companyId, userId, invoice, payment);
@@ -385,6 +390,12 @@ public class InvoiceService {
                 invoiceRepository.sumTotalAmountByCompanyAndDateRange(
                         companyId, today.withDayOfYear(1), today));
 
+        long totalInvoices = invoiceRepository.countByCompanyIdAndPaymentStatusNotIn(
+                companyId, List.of(PaymentStatus.CANCELLED, PaymentStatus.DRAFT));
+
+        BigDecimal totalOutstanding = sumOrZero(
+                invoiceRepository.sumOutstandingInrByCompany(companyId));
+
         long unpaidCount = invoiceRepository
                 .findByCompanyIdAndPaymentStatus(companyId, PaymentStatus.UNPAID,
                         PageRequest.of(0, 1)).getTotalElements();
@@ -396,6 +407,8 @@ public class InvoiceService {
                 .todaySales(todaySales)
                 .monthSales(monthSales)
                 .yearSales(yearSales)
+                .totalInvoices(totalInvoices)
+                .totalOutstanding(totalOutstanding)
                 .unpaidCount(unpaidCount)
                 .overdueCount(overdueCount)
                 .build();

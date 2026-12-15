@@ -25,9 +25,14 @@ export function registerUnauthorizedHandler(handler: () => void) {
 apiClient.interceptors.response.use(
   (response) => response,
   (error: AxiosError<ApiResponse<unknown>>) => {
-    if (error.response?.status === 401) {
+    const requestUrl = error.config?.url ?? "";
+    const isAuthEndpoint = requestUrl.includes("/api/auth/");
+    if (error.response?.status === 401 && !isAuthEndpoint) {
+      const hadSession = Boolean(getSession());
       clearSession();
-      onUnauthorized?.();
+      if (hadSession) {
+        onUnauthorized?.();
+      }
     }
     // Normalize into a single Error whose message is always the backend's
     // actual error string, so every feature can just do err.message and get
@@ -41,3 +46,15 @@ apiClient.interceptors.response.use(
     return Promise.reject(new Error(message));
   }
 );
+
+export async function unwrap<T>(promise: Promise<{ data: ApiResponse<T> }>): Promise<T> {
+  const { data } = await promise;
+  if (!data.success) throw new Error(data.error ?? data.message ?? "Request failed");
+  if (data.data === undefined) throw new Error(data.message ?? "Empty response from server");
+  return data.data;
+}
+
+export async function unwrapVoid(promise: Promise<{ data: ApiResponse<unknown> }>): Promise<void> {
+  const { data } = await promise;
+  if (!data.success) throw new Error(data.error ?? data.message ?? "Request failed");
+}

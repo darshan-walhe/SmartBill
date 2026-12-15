@@ -22,6 +22,9 @@ public interface InvoiceRepository extends MongoRepository<Invoice, String> {
     Page<Invoice> findByCompanyIdAndPaymentStatusNot(
             String companyId, PaymentStatus status, Pageable pageable);
 
+    long countByCompanyIdAndPaymentStatusNotIn(
+            String companyId, List<PaymentStatus> statuses);
+
     // Filter by status
     Page<Invoice> findByCompanyIdAndPaymentStatus(
             String companyId, PaymentStatus status, Pageable pageable);
@@ -36,9 +39,15 @@ public interface InvoiceRepository extends MongoRepository<Invoice, String> {
             "{ 'customerName':   { $regex: ?1, $options: 'i' } } ] }")
     Page<Invoice> searchByCompanyId(String companyId, String keyword, Pageable pageable);
 
-    // Date range — for GST reports + dashboard
+    // Date range — for GST reports + dashboard (inclusive of both boundary dates)
+    @Query("{ 'companyId': ?0, 'invoiceDate': { $gte: ?1, $lte: ?2 }, 'paymentStatus': { $ne: ?3 } }")
     List<Invoice> findByCompanyIdAndInvoiceDateBetweenAndPaymentStatusNot(
             String companyId, LocalDate from, LocalDate to, PaymentStatus status);
+
+    // Confirmed (non-DRAFT, non-CANCELLED) invoices in date range — for GST reports
+    @Query("{ 'companyId': ?0, 'invoiceDate': { $gte: ?1, $lte: ?2 }, 'paymentStatus': { $nin: ['CANCELLED', 'DRAFT'] } }")
+    List<Invoice> findConfirmedByCompanyAndDateRange(
+            String companyId, LocalDate from, LocalDate to);
 
     // Overdue invoices — due date passed, not fully paid
     @Query("{ 'companyId': ?0, 'dueDate': { $lt: ?1 }, " +
@@ -48,12 +57,19 @@ public interface InvoiceRepository extends MongoRepository<Invoice, String> {
     // Last invoice number sequence — to generate next number
     Optional<Invoice> findTopByCompanyIdOrderByCreatedAtDesc(String companyId);
 
-    // Total sales amount for dashboard
+    // Total sales amount for dashboard (excludes CANCELLED and DRAFT)
     @Aggregation(pipeline = {
-            "{ $match: { 'companyId': ?0, 'paymentStatus': { $ne: 'CANCELLED' }, " +
+            "{ $match: { 'companyId': ?0, 'paymentStatus': { $nin: ['CANCELLED', 'DRAFT'] }, " +
                     "            'invoiceDate': { $gte: ?1, $lte: ?2 } } }",
             "{ $group: { _id: null, total: { $sum: '$totalAmountInr' } } }"
     })
     BigDecimal sumTotalAmountByCompanyAndDateRange(
             String companyId, LocalDate from, LocalDate to);
+
+    // Total outstanding balance in INR across UNPAID/PARTIAL/OVERDUE invoices
+    @Aggregation(pipeline = {
+            "{ $match: { 'companyId': ?0, 'paymentStatus': { $in: ['UNPAID', 'PARTIAL', 'OVERDUE'] } } }",
+            "{ $group: { _id: null, total: { $sum: { $multiply: ['$balanceDue', { $ifNull: ['$exchangeRate', 1] }] } } } }"
+    })
+    BigDecimal sumOutstandingInrByCompany(String companyId);
 }

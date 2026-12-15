@@ -128,7 +128,7 @@ export function InvoiceDetailPage() {
           >
             <Icon name="print" />
           </button>
-          {invoice.paymentStatus !== "CANCELLED" && canCancel && (
+          {invoice.paymentStatus !== "CANCELLED" && invoice.paymentStatus !== "PAID" && canCancel && (
             <button
               onClick={() => setCancelOpen(true)}
               className="px-4 py-2 bg-error/10 hover:bg-error/20 text-error font-semibold rounded-lg transition-all active:scale-95 flex items-center gap-1.5"
@@ -276,7 +276,7 @@ export function InvoiceDetailPage() {
         </div>
 
         {/* Right column — payment overview + activity */}
-        <div className="lg:col-span-4 space-y-6">
+        <div className="lg:col-span-4 space-y-6 print:hidden">
           <div className="bg-surface-container-lowest border border-outline-variant rounded-xl shadow-sm p-6">
             <h4 className="text-body-lg font-bold text-on-surface mb-4">Payment Overview</h4>
             <div className="flex flex-col gap-4">

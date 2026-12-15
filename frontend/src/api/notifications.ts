@@ -1,5 +1,5 @@
-import { apiClient } from "./client";
-import type { ApiResponse, Page } from "../types/api";
+import { apiClient, unwrap, unwrapVoid } from "./client";
+import type { Page } from "../types/api";
 
 export type NotificationType =
   | "LOW_STOCK" | "OUT_OF_STOCK" | "PAYMENT_RECEIVED" | "PAYMENT_MADE"
@@ -23,12 +23,6 @@ export interface BroadcastRequest {
   message: string;
 }
 
-async function unwrap<T>(promise: Promise<{ data: ApiResponse<T> }>): Promise<T> {
-  const { data } = await promise;
-  if (data.data === undefined) throw new Error(data.message ?? "Empty response from server");
-  return data.data;
-}
-
 export const notificationsApi = {
   list: (page = 0, size = 20) =>
     unwrap<Page<NotificationResponse>>(apiClient.get("/api/notifications", { params: { page, size } })),
@@ -39,7 +33,7 @@ export const notificationsApi = {
   markRead: (id: string) =>
     unwrap<NotificationResponse>(apiClient.patch(`/api/notifications/${id}/read`)),
 
-  markAllRead: () => unwrap<void>(apiClient.patch("/api/notifications/read-all")),
+  markAllRead: () => unwrapVoid(apiClient.patch("/api/notifications/read-all")),
 
   broadcast: (body: BroadcastRequest) =>
     unwrap<NotificationResponse>(apiClient.post("/api/notifications", body)),

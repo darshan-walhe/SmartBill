@@ -183,6 +183,7 @@ public class CustomerService {
     // ── Internal helper ───────────────────────────────────────────────────────
     public Customer getCustomerOrThrow(String customerId, String companyId) {
         return customerRepository.findByIdAndCompanyId(customerId, companyId)
+                .filter(Customer::isActive)
                 .orElseThrow(() -> AppException.notFound("Customer not found"));
     }
 }

@@ -59,20 +59,22 @@ function Field({
 }: FieldProps) {
   const id = `field-${name}`;
   const error = errors[name];
-  const { onChange, ...rest } = register(name, {
-    required,
-    pattern,
-    valueAsNumber,
-    // Force GSTIN (or any `uppercase` field) to uppercase as the user types,
-    // rather than only styling it visually — the raw value must match the regex.
-    ...(uppercase
-      ? {
-          onChange: (e) => {
-            e.target.value = e.target.value.toUpperCase();
-          },
-        }
-      : {}),
-  });
+  const registerOptions = valueAsNumber
+    ? { required, valueAsNumber: true as const }
+    : {
+        required,
+        pattern,
+        // Force GSTIN (or any `uppercase` field) to uppercase as the user types,
+        // rather than only styling it visually — the raw value must match the regex.
+        ...(uppercase
+          ? {
+              onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
+                e.target.value = e.target.value.toUpperCase();
+              },
+            }
+          : {}),
+      };
+  const { onChange, ...rest } = register(name, registerOptions);
 
   return (
     <div className="flex flex-col gap-1">
@@ -119,8 +121,20 @@ export function CustomerFormModal({ isOpen, onClose, customer }: CustomerFormMod
   }, [isOpen, customer, reset]);
 
   const mutation = useMutation({
-    mutationFn: (data: CustomerSaveRequest) =>
-      isEdit ? customersApi.update(customer!.id, data) : customersApi.create(data),
+    mutationFn: (raw: CustomerSaveRequest) => {
+      const payload: CustomerSaveRequest = {
+        ...raw,
+        mobile: raw.mobile?.trim() || undefined,
+        email: raw.email?.trim() || undefined,
+        gstin: raw.gstin?.trim().toUpperCase() || undefined,
+        address: raw.address?.trim() || undefined,
+        city: raw.city?.trim() || undefined,
+        state: raw.state?.trim() || undefined,
+        pincode: raw.pincode?.trim() || undefined,
+        country: raw.country?.trim() || undefined,
+      };
+      return isEdit ? customersApi.update(customer!.id, payload) : customersApi.create(payload);
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["customers"] });
       show(isEdit ? "Customer updated" : "Customer created", "success");

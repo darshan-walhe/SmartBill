@@ -6,14 +6,21 @@ function formatINR(n: number): string {
   return `₹ ${n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
+function formatLocalISO(d: Date): string {
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  return `${yyyy}-${mm}-${dd}`;
+}
+
 function startOfMonthISO(): string {
   const d = new Date();
-  return new Date(d.getFullYear(), d.getMonth(), 1).toISOString().slice(0, 10);
+  return formatLocalISO(new Date(d.getFullYear(), d.getMonth(), 1));
 }
 
 export function CashBookTab() {
   const [from, setFrom] = useState(startOfMonthISO());
-  const [to, setTo] = useState(new Date().toISOString().slice(0, 10));
+  const [to, setTo] = useState(formatLocalISO(new Date()));
   const [applied, setApplied] = useState({ from, to });
 
   const { data, isLoading } = useQuery({

@@ -28,10 +28,17 @@ const statusTone: Record<PaymentStatus, "success" | "warning" | "danger" | "neut
   CANCELLED: "danger",
 };
 
+function formatLocalISO(d: Date): string {
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  return `${yyyy}-${mm}-${dd}`;
+}
+
 function currentMonthRange(): { from: string; to: string } {
   const now = new Date();
-  const from = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().slice(0, 10);
-  const to = now.toISOString().slice(0, 10);
+  const from = formatLocalISO(new Date(now.getFullYear(), now.getMonth(), 1));
+  const to = formatLocalISO(now);
   return { from, to };
 }
 
