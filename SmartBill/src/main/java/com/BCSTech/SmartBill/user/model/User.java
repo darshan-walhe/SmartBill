@@ -8,6 +8,7 @@ import lombok.ToString;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.annotation.LastModifiedDate;
+import org.springframework.data.annotation.Version;
 import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
@@ -54,6 +55,9 @@ public class User {
     @Builder.Default
     private boolean isActive = true;
 
+    @Builder.Default
+    private boolean mustChangePassword = false;
+
     private LocalDateTime lastLogin;
 
     @CreatedDate
@@ -61,4 +65,7 @@ public class User {
 
     @LastModifiedDate
     private LocalDateTime updatedAt;
+
+    @Version
+    private Long version;
 }

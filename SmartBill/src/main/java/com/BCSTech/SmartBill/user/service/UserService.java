@@ -3,6 +3,9 @@ package com.BCSTech.SmartBill.user.service;
 import com.BCSTech.SmartBill.audit.model.AuditLog.Action;
 import com.BCSTech.SmartBill.audit.service.AuditService;
 import com.BCSTech.SmartBill.common.exception.AppException;
+import com.BCSTech.SmartBill.common.messaging.EmailService;
+import com.BCSTech.SmartBill.company.model.Company;
+import com.BCSTech.SmartBill.company.repository.CompanyRepository;
 import com.BCSTech.SmartBill.notification.model.NotificationType;
 import com.BCSTech.SmartBill.notification.service.NotificationService;
 import com.BCSTech.SmartBill.user.dto.UserDTOs.*;
@@ -28,9 +31,11 @@ import java.util.Map;
 public class UserService {
 
     private final UserRepository userRepository;
+    private final CompanyRepository companyRepository;
     private final PasswordEncoder passwordEncoder;
     private final NotificationService notificationService;
     private final AuditService auditService;
+    private final EmailService emailService;
 
     private static final String TEMP_PASSWORD_CHARS =
             "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
@@ -76,14 +81,29 @@ public class UserService {
                 .role(request.getRole())
                 .authProvider(AuthProvider.LOCAL)
                 .isActive(true)
+                .mustChangePassword(true)
                 .build();
 
         user = userRepository.save(user);
 
-        // In production: email the invitee their temporary password instead of
-        // just logging it (see TODO on InviteResponse).
-        log.info("Invited user {} ({}) to company {} with role {}",
-                user.getEmail(), user.getId(), companyId, user.getRole());
+        String companyName = companyRepository.findById(companyId)
+                .map(Company::getName)
+                .orElse("SmartBill");
+        String invitedByName = userRepository.findById(requestingUserId)
+                .map(User::getName)
+                .orElse("Your Team Admin");
+
+        boolean emailSent = emailService.sendTeamInviteEmail(
+                user.getEmail(),
+                user.getName(),
+                user.getMobile(),
+                companyName,
+                user.getRole().name(),
+                temporaryPassword,
+                invitedByName);
+
+        log.info("Invited user {} ({}) to company {} with role {} (emailSent={})",
+                user.getEmail(), user.getId(), companyId, user.getRole(), emailSent);
 
         notificationService.notify(companyId, user.getId(), NotificationType.USER_INVITED,
                 "Welcome to the team",
@@ -95,7 +115,8 @@ public class UserService {
 
         return InviteResponse.builder()
                 .user(toResponse(user))
-                .temporaryPassword(temporaryPassword)
+                .temporaryPassword(emailSent ? null : temporaryPassword)
+                .emailSent(emailSent)
                 .build();
     }
 

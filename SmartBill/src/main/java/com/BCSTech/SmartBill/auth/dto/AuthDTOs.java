@@ -77,10 +77,63 @@ public class AuthDTOs {
         private String idToken;  // sent from React after Google sign-in
     }
 
+    // ── Refresh Token ─────────────────────────────────────────────────────────
+    @Data
+    public static class RefreshTokenRequest {
+
+        @NotBlank(message = "Refresh token is required")
+        private String refreshToken;
+    }
+
+    // ── Logout ────────────────────────────────────────────────────────────────
+    @Data
+    public static class LogoutRequest {
+        private String refreshToken;
+    }
+
+    // ── Forgot Password ───────────────────────────────────────────────────────
+    @Data
+    public static class ForgotPasswordRequest {
+
+        @NotBlank(message = "Email is required")
+        @Email(message = "Enter a valid email")
+        private String email;
+    }
+
+    // ── Reset Password ────────────────────────────────────────────────────────
+    @Data
+    public static class ResetPasswordRequest {
+
+        @NotBlank(message = "Email is required")
+        @Email(message = "Enter a valid email")
+        private String email;
+
+        @NotBlank(message = "Reset code is required")
+        @Size(min = 6, max = 6, message = "Reset code must be 6 digits")
+        private String code;
+
+        @NotBlank(message = "New password is required")
+        @Size(min = 8, message = "Password must be at least 8 characters")
+        private String newPassword;
+    }
+
+    // ── Change Password (authenticated) ───────────────────────────────────────
+    @Data
+    public static class ChangePasswordRequest {
+
+        @NotBlank(message = "Current password is required")
+        private String currentPassword;
+
+        @NotBlank(message = "New password is required")
+        @Size(min = 8, message = "Password must be at least 8 characters")
+        private String newPassword;
+    }
+
     // ── Auth Response (returned on successful login/register/OTP verify) ──────
     @Data
     public static class AuthResponse {
         private String accessToken;
+        private String refreshToken;
         private String tokenType = "Bearer";
         private String userId;
         private String name;
@@ -88,16 +141,20 @@ public class AuthDTOs {
         private String mobile;
         private String role;
         private String companyId;
+        private boolean mustChangePassword;
 
-        public AuthResponse(String accessToken, String userId, String name,
-                            String email, String mobile, String role, String companyId) {
+        public AuthResponse(String accessToken, String refreshToken, String userId, String name,
+                            String email, String mobile, String role, String companyId,
+                            boolean mustChangePassword) {
             this.accessToken = accessToken;
+            this.refreshToken = refreshToken;
             this.userId = userId;
             this.name = name;
             this.email = email;
             this.mobile = mobile;
             this.role = role;
             this.companyId = companyId;
+            this.mustChangePassword = mustChangePassword;
         }
     }
 }

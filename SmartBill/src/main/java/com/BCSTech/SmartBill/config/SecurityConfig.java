@@ -66,6 +66,7 @@ public class SecurityConfig {
 
                 // Route-level access rules
                 .authorizeHttpRequests(auth -> auth
+                        .requestMatchers("/api/auth/password/change").authenticated()
                         .requestMatchers(PUBLIC_URLS).permitAll()
                         .anyRequest().authenticated()
                 )

@@ -51,25 +51,42 @@ export function InviteUserModal({ isOpen, onClose }: InviteUserModalProps) {
     >
       {result ? (
         <div className="space-y-4">
-          <p className="text-sm text-slate">
-            <span className="font-medium text-ink">{result.user.name}</span> has been added.
-            Share this temporary password with them directly — it's shown only this once and
-            can't be retrieved again.
-          </p>
-          <div className="flex items-center justify-between rounded-md border border-border bg-paper px-3 py-2">
-            <span className="font-mono text-sm text-ink">{result.temporaryPassword}</span>
-            <button
-              type="button"
-              onClick={() => {
-                navigator.clipboard.writeText(result.temporaryPassword);
-                show("Copied to clipboard", "info");
-              }}
-              className="text-slate hover:text-ink"
-              aria-label="Copy password"
-            >
-              <Copy className="h-4 w-4" />
-            </button>
-          </div>
+          {result.emailSent || !result.temporaryPassword ? (
+            <div className="space-y-3">
+              <p className="text-sm text-slate">
+                <span className="font-medium text-ink">{result.user.name}</span> has been added.
+                Their login credentials and account details have been sent directly to{" "}
+                <span className="font-medium text-ink">{result.user.email}</span>.
+              </p>
+              <div className="rounded-lg border border-border bg-paper p-3 text-xs text-slate space-y-1">
+                <div><span className="font-semibold text-ink">Role:</span> {result.user.role}</div>
+                <div><span className="font-semibold text-ink">Email:</span> {result.user.email}</div>
+                <div><span className="font-semibold text-ink">Mobile:</span> {result.user.mobile}</div>
+              </div>
+            </div>
+          ) : (
+            <>
+              <p className="text-sm text-slate">
+                <span className="font-medium text-ink">{result.user.name}</span> has been added,
+                but SMTP email is not configured on the server. Share this temporary password with
+                them directly — it&apos;s shown only this once.
+              </p>
+              <div className="flex items-center justify-between rounded-md border border-border bg-paper px-3 py-2">
+                <span className="font-mono text-sm text-ink">{result.temporaryPassword}</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard.writeText(result.temporaryPassword ?? "");
+                    show("Copied to clipboard", "info");
+                  }}
+                  className="text-slate hover:text-ink"
+                  aria-label="Copy password"
+                >
+                  <Copy className="h-4 w-4" />
+                </button>
+              </div>
+            </>
+          )}
           <Button onClick={handleClose} className="w-full">
             Done
           </Button>

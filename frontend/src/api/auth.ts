@@ -5,6 +5,7 @@ import type { Role } from "../types/api";
 // otp/verify, and google.
 export interface AuthResponse {
   accessToken: string;
+  refreshToken?: string;
   tokenType: string;
   userId: string;
   name: string;
@@ -12,6 +13,7 @@ export interface AuthResponse {
   mobile: string;
   role: Role;
   companyId: string | null;
+  mustChangePassword?: boolean;
 }
 
 export interface RegisterRequest {
@@ -40,6 +42,21 @@ export interface GoogleLoginRequest {
   idToken: string;
 }
 
+export interface ForgotPasswordRequest {
+  email: string;
+}
+
+export interface ResetPasswordRequest {
+  email: string;
+  code: string;
+  newPassword: string;
+}
+
+export interface ChangePasswordRequest {
+  currentPassword: string;
+  newPassword: string;
+}
+
 export const authApi = {
   register: (body: RegisterRequest) =>
     unwrap<AuthResponse>(apiClient.post("/api/auth/register", body)),
@@ -55,4 +72,19 @@ export const authApi = {
 
   googleLogin: (body: GoogleLoginRequest) =>
     unwrap<AuthResponse>(apiClient.post("/api/auth/google", body)),
+
+  refresh: (refreshToken: string) =>
+    unwrap<AuthResponse>(apiClient.post("/api/auth/refresh", { refreshToken })),
+
+  logout: (refreshToken?: string) =>
+    unwrapVoid(apiClient.post("/api/auth/logout", { refreshToken })),
+
+  forgotPassword: (body: ForgotPasswordRequest) =>
+    unwrapVoid(apiClient.post("/api/auth/password/forgot", body)),
+
+  resetPassword: (body: ResetPasswordRequest) =>
+    unwrapVoid(apiClient.post("/api/auth/password/reset", body)),
+
+  changePassword: (body: ChangePasswordRequest) =>
+    unwrap<AuthResponse>(apiClient.post("/api/auth/password/change", body)),
 };

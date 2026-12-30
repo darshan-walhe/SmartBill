@@ -23,12 +23,13 @@ export interface InviteRequest {
   role: Exclude<Role, "SUPER_ADMIN">;
 }
 
-// Mirrors UserDTOs.InviteResponse — temporaryPassword is shown exactly once,
-// here, right after invite. There's no way to retrieve it again afterward
-// (no email delivery wired up yet — see the TODO in UserDTOs on the backend).
+// Mirrors UserDTOs.InviteResponse — if email delivery is configured on the
+// backend, emailSent is true and temporaryPassword is null. Otherwise
+// temporaryPassword is returned once so the admin can share it out-of-band.
 export interface InviteResponse {
   user: TeamMember;
-  temporaryPassword: string;
+  temporaryPassword?: string | null;
+  emailSent?: boolean;
 }
 
 export interface RoleUpdateRequest {

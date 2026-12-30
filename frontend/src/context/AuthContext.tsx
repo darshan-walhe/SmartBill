@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { registerUnauthorizedHandler } from "../api/client";
-import type { AuthResponse } from "../api/auth";
+import { authApi, type AuthResponse } from "../api/auth";
 import { clearSession, getSession, setSession, type StoredSession } from "../lib/authStorage";
 
 interface AuthContextValue {
@@ -22,18 +22,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   function login(auth: AuthResponse) {
     const next: StoredSession = {
       accessToken: auth.accessToken,
+      refreshToken: auth.refreshToken,
       userId: auth.userId,
       name: auth.name,
       email: auth.email,
       mobile: auth.mobile,
       role: auth.role,
       companyId: auth.companyId,
+      mustChangePassword: auth.mustChangePassword,
     };
     setSession(next);
     setSessionState(next);
   }
 
   function logout() {
+    const refreshToken = session?.refreshToken;
+    if (refreshToken) {
+      authApi.logout(refreshToken).catch(() => {});
+    }
     clearSession();
     queryClient.clear();
     setSessionState(null);

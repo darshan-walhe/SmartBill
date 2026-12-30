@@ -10,6 +10,8 @@ import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.time.LocalDateTime;
+import java.util.HashSet;
+import java.util.Set;
 
 @Data
 @Builder
@@ -45,6 +47,16 @@ public class Notification {
     @Builder.Default
     private boolean read = false;
 
+    @Builder.Default
+    private Set<String> readByUserIds = new HashSet<>();
+
     @CreatedDate
     private LocalDateTime createdAt;
+
+    public boolean isReadByUser(String targetUserId) {
+        if (read) {
+            return true;
+        }
+        return targetUserId != null && readByUserIds != null && readByUserIds.contains(targetUserId);
+    }
 }

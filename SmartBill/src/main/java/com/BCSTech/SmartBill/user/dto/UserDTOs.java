@@ -56,11 +56,9 @@ public class UserDTOs {
     }
 
     // ── Returned once, right after an invite is created ───────────────────────
-    // temporaryPassword is shown only in this response — share it with the
-    // invitee out-of-band. TODO: wire up an email service and send this
-    // directly instead of returning it in the API response (mirrors the
-    // OtpService pattern already used elsewhere in this codebase, which also
-    // just logs the OTP for now rather than sending it).
+    // If email delivery is configured, temporaryPassword is sent via email and
+    // omitted here (emailSent = true). Otherwise temporaryPassword is returned
+    // once so the admin can share it out-of-band.
     @Data
     @Builder
     @NoArgsConstructor
@@ -68,5 +66,6 @@ public class UserDTOs {
     public static class InviteResponse {
         private UserResponse user;
         private String temporaryPassword;
+        private boolean emailSent;
     }
 }

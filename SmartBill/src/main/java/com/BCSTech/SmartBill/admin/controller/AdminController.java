@@ -5,6 +5,9 @@ import com.BCSTech.SmartBill.admin.service.AdminService;
 import com.BCSTech.SmartBill.audit.dto.AuditLogDTOs.AuditLogResponse;
 import com.BCSTech.SmartBill.common.dto.ApiResponse;
 import com.BCSTech.SmartBill.common.security.CurrentUser;
+import com.BCSTech.SmartBill.support.dto.SupportDTOs.*;
+import com.BCSTech.SmartBill.support.model.SupportTicket.TicketStatus;
+import com.BCSTech.SmartBill.support.service.SupportService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -23,6 +26,7 @@ import org.springframework.web.bind.annotation.*;
 public class AdminController {
 
     private final AdminService adminService;
+    private final SupportService supportService;
 
     // GET /api/admin/companies?page=0&size=10 — every company on the platform
     @GetMapping("/companies")
@@ -115,5 +119,47 @@ public class AdminController {
 
         Page<AuditLogResponse> logs = adminService.listAllAuditLogs(page, size);
         return ResponseEntity.ok(ApiResponse.success("Audit logs fetched successfully", logs));
+    }
+
+    // ── Platform Support Desk ────────────────────────────────────────────────
+
+    @GetMapping("/support/tickets")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public ResponseEntity<ApiResponse<Page<TicketSummaryResponse>>> listSupportTickets(
+            @RequestParam(required = false) TicketStatus status,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+
+        Page<TicketSummaryResponse> tickets = supportService.listAllTickets(status, page, size);
+        return ResponseEntity.ok(ApiResponse.success("Support tickets fetched successfully", tickets));
+    }
+
+    @GetMapping("/support/tickets/{id}")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public ResponseEntity<ApiResponse<TicketDetailResponse>> getSupportTicket(@PathVariable String id) {
+        TicketDetailResponse ticket = supportService.getTicketAdmin(id);
+        return ResponseEntity.ok(ApiResponse.success("Support ticket fetched successfully", ticket));
+    }
+
+    @PostMapping("/support/tickets/{id}/reply")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public ResponseEntity<ApiResponse<TicketDetailResponse>> replySupportTicket(
+            @PathVariable String id,
+            @Valid @RequestBody ReplyTicketRequest request,
+            @CurrentUser CurrentUser.AuthUser authUser) {
+
+        TicketDetailResponse ticket = supportService.replyAsAdmin(authUser.getUserId(), id, request);
+        return ResponseEntity.ok(ApiResponse.success("Reply sent successfully", ticket));
+    }
+
+    @PatchMapping("/support/tickets/{id}/status")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public ResponseEntity<ApiResponse<TicketDetailResponse>> updateSupportTicketStatus(
+            @PathVariable String id,
+            @Valid @RequestBody UpdateTicketStatusRequest request,
+            @CurrentUser CurrentUser.AuthUser authUser) {
+
+        TicketDetailResponse ticket = supportService.updateStatus(authUser.getUserId(), id, request);
+        return ResponseEntity.ok(ApiResponse.success("Support ticket status updated", ticket));
     }
 }

@@ -1,5 +1,5 @@
-import { apiClient } from "./client";
-import type { ApiResponse } from "../types/api";
+import { apiClient, unwrap } from "./client";
+import type { AuthResponse } from "./auth";
 
 export type SubscriptionPlan = "FREE" | "BASIC" | "PRO" | "ENTERPRISE";
 
@@ -44,14 +44,26 @@ export interface CompanyUpdateRequest {
   financialYearStartMonth?: number;
 }
 
-async function unwrap<T>(promise: Promise<{ data: ApiResponse<T> }>): Promise<T> {
-  const { data } = await promise;
-  if (data.data === undefined) throw new Error(data.message ?? "Empty response from server");
-  return data.data;
+export interface CompanyOnboardRequest {
+  name: string;
+  gstNumber?: string;
+  panNumber?: string;
+  address?: string;
+  city?: string;
+  state?: string;
+  pincode?: string;
+  country?: string;
+  email?: string;
+  mobile?: string;
+  defaultCurrency?: string;
+  invoicePrefix?: string;
 }
 
 export const companyApi = {
   get: () => unwrap<CompanyResponse>(apiClient.get("/api/company")),
+
+  onboard: (body: CompanyOnboardRequest) =>
+    unwrap<AuthResponse>(apiClient.post("/api/company/onboard", body)),
 
   update: (body: CompanyUpdateRequest) =>
     unwrap<CompanyResponse>(apiClient.put("/api/company", body)),

@@ -1,8 +1,12 @@
 import { Routes, Route, Navigate } from "react-router-dom";
+import { useAuth } from "./context/AuthContext";
 import { AppShell } from "./layouts/AppShell";
 import { ProtectedRoute } from "./routes/ProtectedRoute";
+import { LandingPage } from "./features/landing/pages/LandingPage";
 import { LoginPage } from "./features/auth/pages/LoginPage";
 import { RegisterPage } from "./features/auth/pages/RegisterPage";
+import { ForgotPasswordPage } from "./features/auth/pages/ForgotPasswordPage";
+import { ChangePasswordPage } from "./features/auth/pages/ChangePasswordPage";
 import { Dashboard } from "./features/dashboard/Dashboard";
 import { CompanyPage } from "./features/company/pages/CompanyPage";
 import { TeamPage } from "./features/team/pages/TeamPage";
@@ -23,18 +27,55 @@ import { NotificationsPage } from "./features/notifications/pages/NotificationsP
 import { AdminShell } from "./features/admin/layout/AdminShell";
 import { AdminDashboardPage } from "./features/admin/pages/AdminDashboardPage";
 import { AdminPlansPage } from "./features/admin/pages/AdminPlansPage";
+import { AdminSupportPage } from "./features/admin/pages/AdminSupportPage";
 import { TenantsPage } from "./features/admin/pages/TenantsPage";
 import { PlatformAuditLogPage } from "./features/admin/pages/PlatformAuditLogPage";
-import { AdminComingSoon } from "./features/admin/pages/AdminComingSoon";
+import { SupportPage } from "./features/support/pages/SupportPage";
+import { OnboardingPage } from "./features/company/pages/OnboardingPage";
 import { ComingSoon } from "./components/ComingSoon";
+
+function RootHome() {
+  const { isAuthenticated } = useAuth();
+  if (!isAuthenticated) {
+    return <LandingPage />;
+  }
+  return (
+    <ProtectedRoute>
+      <AppShell />
+    </ProtectedRoute>
+  );
+}
 
 export default function App() {
   return (
     <Routes>
-      {/* Public — auth screens */}
+      {/* Public — landing & auth screens */}
+      <Route path="/welcome" element={<LandingPage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/login/otp" element={<Navigate to="/login" replace />} />
       <Route path="/register" element={<RegisterPage />} />
+      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+      <Route
+        path="/change-password"
+        element={
+          <ProtectedRoute requireCompany={false} requirePasswordChangeCheck={false}>
+            <ChangePasswordPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/onboarding"
+        element={
+          <ProtectedRoute requireCompany={false}>
+            <OnboardingPage />
+          </ProtectedRoute>
+        }
+      />
+
+      {/* Root: Landing page for guests, Dashboard inside AppShell when signed in */}
+      <Route path="/" element={<RootHome />}>
+        <Route index element={<Dashboard />} />
+      </Route>
 
       {/* Protected — tenant app shell */}
       <Route
@@ -44,7 +85,6 @@ export default function App() {
           </ProtectedRoute>
         }
       >
-        <Route path="/" element={<Dashboard />} />
         <Route path="/customers" element={<CustomersPage />} />
         <Route path="/suppliers" element={<SuppliersPage />} />
         <Route path="/products" element={<ProductsPage />} />
@@ -57,6 +97,7 @@ export default function App() {
         <Route path="/purchases/:id" element={<PurchaseDetailPage />} />
         <Route path="/company" element={<CompanyPage />} />
         <Route path="/notifications" element={<NotificationsPage />} />
+        <Route path="/support" element={<SupportPage />} />
       </Route>
 
       {/* ADMIN/MANAGER/ACCOUNTANT — accounting, GST & expenses */}
@@ -97,7 +138,7 @@ export default function App() {
         <Route path="tenants" element={<TenantsPage />} />
         <Route path="plans" element={<AdminPlansPage />} />
         <Route path="audits" element={<PlatformAuditLogPage />} />
-        <Route path="support" element={<AdminComingSoon title="Support" note="No support-ticket backend exists yet." />} />
+        <Route path="support" element={<AdminSupportPage />} />
       </Route>
 
       <Route path="*" element={<ComingSoon title="Page not found" phase="—" />} />

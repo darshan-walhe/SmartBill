@@ -17,6 +17,8 @@ import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Service;
 
+import java.util.HashSet;
+
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -74,7 +76,7 @@ public class NotificationService {
     public Page<NotificationResponse> list(String companyId, String userId, int page, int size) {
         Pageable pageable = PageRequest.of(page, size, Sort.by("createdAt").descending());
         return notificationRepository.findVisibleToUser(companyId, userId, pageable)
-                .map(this::toResponse);
+                .map(n -> toResponse(n, userId));
     }
 
     // ── GET /api/notifications/unread-count ───────────────────────────────────
@@ -94,23 +96,32 @@ public class NotificationService {
             throw AppException.forbidden("This notification does not belong to you.");
         }
 
-        notification.setRead(true);
+        if (notification.getReadByUserIds() == null) {
+            notification.setReadByUserIds(new HashSet<>());
+        }
+        notification.getReadByUserIds().add(userId);
+        if (notification.getUserId() != null) {
+            notification.setRead(true);
+        }
+
         notification = notificationRepository.save(notification);
-        return toResponse(notification);
+        return toResponse(notification, userId);
     }
 
     // ── PATCH /api/notifications/read-all ──────────────────────────────────────
-    // Bulk update — one atomic multi-document write instead of N individual saves.
+    // Bulk update — tracks per-user read state so marking all read for one user
+    // does not clear company-wide broadcasts for teammates.
     public void markAllRead(String companyId, String userId) {
         Query query = new Query(new Criteria().andOperator(
                 Criteria.where("companyId").is(companyId),
                 Criteria.where("read").is(false),
+                Criteria.where("readByUserIds").ne(userId),
                 new Criteria().orOperator(
                         Criteria.where("userId").is(null),
                         Criteria.where("userId").is(userId)
                 )
         ));
-        Update update = new Update().set("read", true);
+        Update update = new Update().addToSet("readByUserIds", userId);
         mongoTemplate.updateMulti(query, update, Notification.class);
     }
 
@@ -126,11 +137,11 @@ public class NotificationService {
                 .build();
 
         notification = notificationRepository.save(notification);
-        return toResponse(notification);
+        return toResponse(notification, null);
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────
-    private NotificationResponse toResponse(Notification n) {
+    private NotificationResponse toResponse(Notification n, String userId) {
         return NotificationResponse.builder()
                 .id(n.getId())
                 .type(n.getType().name())
@@ -138,7 +149,7 @@ public class NotificationService {
                 .message(n.getMessage())
                 .referenceType(n.getReferenceType())
                 .referenceId(n.getReferenceId())
-                .read(n.isRead())
+                .read(n.isReadByUser(userId))
                 .createdAt(n.getCreatedAt())
                 .build();
     }

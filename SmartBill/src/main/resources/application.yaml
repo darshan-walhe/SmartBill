@@ -21,7 +21,7 @@ spring:
     host: smtp.gmail.com
     port: 587
     username: ${MAIL_USERNAME:Darshanwalhe1510@gmail.com}
-    password: ${MAIL_PASSWORD:Mr.DRW@2402}
+    password: ${MAIL_PASSWORD:orhdbevnxcwxonem}
     properties:
       mail:
         smtp:
@@ -30,22 +30,42 @@ spring:
             enable: true
 
 # App custom properties
+# App custom properties
 app:
   jwt:
     # REQUIRED. No default on purpose: the app refuses to start without it, so a
     # known/committed secret can never end up signing production tokens.
     # Must be at least 32 characters. Generate one with:  openssl rand -base64 48
-    secret: ${JWT_SECRET:dfdfshdfghsdfggsdffgsdifjo5455uht598t55r8t87toertjhwee9879t7wtwewrtjwrt89we8t}
+    secret: "${JWT_SECRET:Inu2AP+IqHqoddQiRF2q2bx0Pl9Db1OqF9MizMhxjjQ=}"
     expiration-ms: 86400000       # 24 hours
     refresh-expiration-ms: 604800000  # 7 days
-# nW2CNvYkdbcd
+
   otp:
+
     expiry-minutes: 10
     length: 6
     # DEV ONLY — when true, the actual OTP is written to logs so you can test
     # without a real SMS gateway. Must be false (or unset) everywhere else —
     # anyone with log access could otherwise log in as any user.
-    log-plaintext: ${OTP_LOG_PLAINTEXT:true}
+    log-plaintext: ${OTP_LOG_PLAINTEXT:false}
+
+  mail:
+    from: ${MAIL_FROM:smarbill@visiontech.com}
+
+  sms:
+    # Supported: log | twilio | msg91
+    provider: ${SMS_PROVIDER:log}
+    twilio:
+      account-sid: ${TWILIO_ACCOUNT_SID:}
+      auth-token: ${TWILIO_AUTH_TOKEN:}
+      from-number: ${TWILIO_FROM_NUMBER:}
+    msg91:
+      auth-key: ${MSG91_AUTH_KEY:}
+      template-id: ${MSG91_TEMPLATE_ID:}
+
+  mongodb:
+    # Set to true when connected to a MongoDB replica set or Atlas cluster
+    transactions-enabled: ${MONGODB_TRANSACTIONS_ENABLED:false}
 
   google:
     client-id: ${GOOGLE_CLIENT_ID:your-google-client-id.apps.googleusercontent.com}

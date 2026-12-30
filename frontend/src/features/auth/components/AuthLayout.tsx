@@ -1,36 +1,48 @@
 import type { ReactNode } from "react";
+import { Link } from "react-router-dom";
+import { Icon } from "../../../components/Icon";
 
 interface AuthLayoutProps {
   title: string;
-  subtitle: string;
+  subtitle?: string;
   children: ReactNode;
   footer?: ReactNode;
+  maxWidth?: "md" | "lg";
 }
 
-// NOTE: not currently used anywhere — LoginPage and RegisterPage each have
-// their own bespoke layout now, matching login_page_desktop_with_google's
-// split-panel card and register_page_with_google's simple centered card
-// respectively, since the two mockups differ structurally enough that a
-// single shared wrapper couldn't cover both. Kept here in case a future
-// simple auth-style screen (e.g. "forgot password") wants this instead.
-export function AuthLayout({ title, subtitle, children, footer }: AuthLayoutProps) {
+export function AuthLayout({
+  title,
+  subtitle,
+  children,
+  footer,
+  maxWidth = "md",
+}: AuthLayoutProps) {
+  const widthClass = maxWidth === "lg" ? "max-w-[920px]" : "max-w-md";
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-primary-dark px-4">
-      <div className="w-full max-w-sm">
-        <div className="mb-6 flex flex-col items-center gap-2">
-          <span className="flex h-11 w-11 items-center justify-center rounded-lg bg-white font-display text-xl font-bold text-primary">
-            S
-          </span>
-          <span className="font-display text-xl font-bold text-white">SmartBill</span>
-        </div>
+    <div className="min-h-screen bg-background flex flex-col items-center justify-center p-4 sm:p-6">
+      <div className={`w-full ${widthClass} flex flex-col items-center`}>
+        <Link
+          to="/welcome"
+          className="mb-6 flex items-center gap-2.5 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-lg px-2 py-1"
+        >
+          <div className="w-9 h-9 rounded-lg bg-primary text-on-primary flex items-center justify-center shadow-sm group-hover:shadow transition-shadow">
+            <Icon name="receipt_long" size={20} />
+          </div>
+          <span className="text-headline-lg font-bold text-primary tracking-tight">SmartBill</span>
+        </Link>
 
-        <div className="rounded-lg bg-surface p-6 shadow-xl">
-          <h1 className="font-display text-lg font-medium text-ink">{title}</h1>
-          <p className="mt-1 text-sm text-slate">{subtitle}</p>
-          <div className="mt-5">{children}</div>
-        </div>
+        <main className="w-full bg-surface-container-lowest rounded-2xl shadow-sm border border-outline-variant p-6 sm:p-8">
+          <header className="mb-6">
+            <h1 className="text-headline-md font-bold text-on-surface">{title}</h1>
+            {subtitle && (
+              <p className="text-body-md text-on-surface-variant mt-1">{subtitle}</p>
+            )}
+          </header>
+          {children}
+        </main>
 
-        {footer && <div className="mt-4 text-center text-sm text-white/70">{footer}</div>}
+        {footer && <footer className="mt-6 text-center">{footer}</footer>}
       </div>
     </div>
   );

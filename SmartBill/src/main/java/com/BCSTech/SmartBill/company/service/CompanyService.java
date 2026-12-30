@@ -1,10 +1,14 @@
 package com.BCSTech.SmartBill.company.service;
 
+import com.BCSTech.SmartBill.auth.dto.AuthDTOs.AuthResponse;
+import com.BCSTech.SmartBill.auth.service.RefreshTokenService;
 import com.BCSTech.SmartBill.common.exception.AppException;
+import com.BCSTech.SmartBill.common.security.JwtUtil;
 import com.BCSTech.SmartBill.company.dto.CompanyDTOs.*;
 import com.BCSTech.SmartBill.company.model.Company;
 import com.BCSTech.SmartBill.company.model.SubscriptionPlan;
 import com.BCSTech.SmartBill.company.repository.CompanyRepository;
+import com.BCSTech.SmartBill.user.model.Role;
 import com.BCSTech.SmartBill.user.model.User;
 import com.BCSTech.SmartBill.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -18,6 +22,8 @@ public class CompanyService {
 
     private final CompanyRepository companyRepository;
     private final UserRepository userRepository;
+    private final JwtUtil jwtUtil;
+    private final RefreshTokenService refreshTokenService;
 
     // ── Called from AuthService.register() ───────────────────────────────────
     // Creates company document and links it to the registering user
@@ -45,6 +51,79 @@ public class CompanyService {
 
         log.info("Company created: {} for user: {}", company.getId(), userId);
         return company;
+    }
+
+    // ── POST /api/company/onboard — self-serve onboarding for OTP / Google users ──
+    public AuthResponse onboardCompany(String userId, CreateRequest request) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> AppException.notFound("User not found"));
+
+        if (user.getRole() == Role.SUPER_ADMIN) {
+            throw AppException.forbidden("Super Admin accounts cannot be linked to a tenant company.");
+        }
+        if (user.getCompanyId() != null && !user.getCompanyId().isBlank()) {
+            throw AppException.conflict("Your account is already linked to a company.");
+        }
+
+        String normalizedGst = (request.getGstNumber() != null && !request.getGstNumber().isBlank())
+                ? request.getGstNumber().trim().toUpperCase()
+                : null;
+        if (normalizedGst != null && companyRepository.existsByGstNumber(normalizedGst)) {
+            throw AppException.conflict("A company with this GST number already exists.");
+        }
+
+        String normalizedPan = (request.getPanNumber() != null && !request.getPanNumber().isBlank())
+                ? request.getPanNumber().trim().toUpperCase()
+                : null;
+
+        Company company = Company.builder()
+                .name(request.getName().trim())
+                .gstNumber(normalizedGst)
+                .panNumber(normalizedPan)
+                .address(request.getAddress())
+                .city(request.getCity())
+                .state(request.getState())
+                .pincode(request.getPincode())
+                .country(request.getCountry() != null && !request.getCountry().isBlank()
+                        ? request.getCountry() : "India")
+                .email(request.getEmail() != null && !request.getEmail().isBlank()
+                        ? request.getEmail() : user.getEmail())
+                .mobile(request.getMobile() != null && !request.getMobile().isBlank()
+                        ? request.getMobile() : user.getMobile())
+                .defaultCurrency(request.getDefaultCurrency() != null && !request.getDefaultCurrency().isBlank()
+                        ? request.getDefaultCurrency() : "INR")
+                .invoicePrefix(request.getInvoicePrefix() != null && !request.getInvoicePrefix().isBlank()
+                        ? request.getInvoicePrefix() : "INV-")
+                .invoiceSequence(1)
+                .purchaseSequence(1)
+                .financialYearStartMonth(4)
+                .subscriptionPlan(SubscriptionPlan.FREE)
+                .createdByUserId(userId)
+                .active(true)
+                .build();
+
+        company = companyRepository.save(company);
+
+        // Creator becomes the tenant ADMIN
+        user.setCompanyId(company.getId());
+        user.setRole(Role.ADMIN);
+        user = userRepository.save(user);
+
+        log.info("Onboarded company {} for user {} (role={})", company.getId(), userId, user.getRole());
+
+        String token = jwtUtil.generateToken(user.getId(), company.getId(), user.getRole().name());
+        String refreshToken = refreshTokenService.createRefreshToken(user.getId());
+        return new AuthResponse(
+                token,
+                refreshToken,
+                user.getId(),
+                user.getName(),
+                user.getEmail(),
+                user.getMobile(),
+                user.getRole().name(),
+                company.getId(),
+                user.isMustChangePassword()
+        );
     }
 
     // ── GET /api/company — fetch logged-in user's company ────────────────────

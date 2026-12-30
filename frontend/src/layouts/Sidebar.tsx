@@ -140,9 +140,12 @@ export function Sidebar() {
       <div className="p-4 mt-auto mb-4">
         <div className="bg-surface-container-low rounded-xl p-4 border border-outline-variant/30">
           <p className="text-label-md text-on-surface-variant mb-2">Need help?</p>
-          <button className="w-full py-2 bg-primary text-on-primary font-bold rounded-lg text-body-md hover:shadow-md transition-all active:scale-95">
+          <NavLink
+            to="/support"
+            className="block w-full py-2 bg-primary text-on-primary font-bold rounded-lg text-body-md text-center hover:shadow-md transition-all active:scale-95"
+          >
             Support Center
-          </button>
+          </NavLink>
         </div>
       </div>
     </aside>

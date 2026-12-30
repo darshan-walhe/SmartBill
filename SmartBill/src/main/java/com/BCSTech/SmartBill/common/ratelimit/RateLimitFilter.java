@@ -61,6 +61,9 @@ public class RateLimitFilter extends OncePerRequestFilter {
             case "/api/auth/otp/verify" -> new Rule("otp-verify", 10, Duration.ofMinutes(15));
             case "/api/auth/login" -> new Rule("login", 10, Duration.ofMinutes(15));
             case "/api/auth/google" -> new Rule("google-login", 10, Duration.ofMinutes(15));
+            case "/api/auth/refresh" -> new Rule("refresh", 30, Duration.ofMinutes(15));
+            case "/api/auth/password/forgot" -> new Rule("pw-forgot", 5, Duration.ofMinutes(15));
+            case "/api/auth/password/reset" -> new Rule("pw-reset", 10, Duration.ofMinutes(15));
             default -> null;
         };
     }

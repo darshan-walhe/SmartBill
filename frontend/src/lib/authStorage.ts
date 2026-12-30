@@ -8,12 +8,14 @@ const STORAGE_KEY = "smartbill.session";
 
 export interface StoredSession {
   accessToken: string;
+  refreshToken?: string;
   userId: string;
   name: string;
   email: string;
   mobile?: string;
   role: Role;
   companyId: string | null;
+  mustChangePassword?: boolean;
 }
 
 export function getSession(): StoredSession | null {

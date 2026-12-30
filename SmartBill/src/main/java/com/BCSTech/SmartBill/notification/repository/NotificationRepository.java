@@ -14,7 +14,7 @@ public interface NotificationRepository extends MongoRepository<Notification, St
     @Query("{ 'companyId': ?0, $or: [ { 'userId': null }, { 'userId': ?1 } ] }")
     Page<Notification> findVisibleToUser(String companyId, String userId, Pageable pageable);
 
-    @Query(value = "{ 'companyId': ?0, 'read': false, $or: [ { 'userId': null }, { 'userId': ?1 } ] }",
+    @Query(value = "{ 'companyId': ?0, 'read': false, 'readByUserIds': { $ne: ?1 }, $or: [ { 'userId': null }, { 'userId': ?1 } ] }",
             count = true)
     long countUnreadForUser(String companyId, String userId);
 
